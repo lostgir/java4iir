@@ -26,8 +26,6 @@ CREATE TABLE IF NOT EXISTS utilisateur (
     telephone VARCHAR(20),
     mot_de_passe VARCHAR(255) NOT NULL,
     statut_utilisateur ENUM(
-                               'ADMINISTRATEUR',
-                               'REGULATEUR',
                                'SECRETAIRE',
                                'MEDECIN'
                            ) NOT NULL
@@ -350,3 +348,17 @@ CREATE TABLE IF NOT EXISTS historique_action (
 -- =====================================================
 -- FIN DU SCHEMA : 20 TABLES
 -- =====================================================
+
+-- =====================================================
+-- 21. CABINET (US-18, CA-07 : parametres du cabinet, une seule ligne)
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS cabinet (
+    id_cabinet TINYINT PRIMARY KEY DEFAULT 1,
+    nom VARCHAR(150) NOT NULL,
+    adresse VARCHAR(255),
+    telephone VARCHAR(20),
+    email VARCHAR(150),
+    logo_chemin VARCHAR(255),
+    CONSTRAINT chk_cabinet_unique CHECK (id_cabinet = 1)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

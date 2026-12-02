@@ -27,7 +27,7 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
 
     @Override
     public List<Utilisateur> findAllUtilisateurs() {
-        String sql = "SELECT " + SELECT_COLUMNS + " FROM utilisateur";
+        String sql = "SELECT " + SELECT_COLUMNS + " FROM utilisateur ORDER BY nom_utilisateur, prenom_utilisateur";
         List<Utilisateur> utilisateurs = new ArrayList<>();
 
         try (Connection connection = connectionFactory.createConnection();
@@ -99,15 +99,24 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
 
     @Override
     public Utilisateur save(Utilisateur utilisateur) {
+        try (Connection connection = connectionFactory.createConnection()) {
+            return save(utilisateur, connection);
+        } catch (SQLException e) {
+            throw new RuntimeException(
+                    "Erreur lors de l'enregistrement de l'utilisateur", e);
+        }
+    }
+
+    @Override
+    public Utilisateur save(Utilisateur utilisateur, Connection connection) {
         String sql =
                 "INSERT INTO utilisateur " +
                         "(nom_utilisateur, prenom_utilisateur, login, email, " +
                         "telephone, mot_de_passe, statut_utilisateur, actif) " +
                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
-        try (Connection connection = connectionFactory.createConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                     sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (PreparedStatement statement = connection.prepareStatement(
+                sql, Statement.RETURN_GENERATED_KEYS)) {
 
             statement.setString(1, utilisateur.getNomUtilisateur());
             statement.setString(2, utilisateur.getPrenomUtilisateur());
@@ -127,6 +136,8 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
             }
             return utilisateur;
 
+        } catch (SQLIntegrityConstraintViolationException e) {
+            throw new IllegalArgumentException("Ce login ou cette adresse e-mail est déjà utilisé.", e);
         } catch (SQLException e) {
             throw new RuntimeException(
                     "Erreur lors de l'enregistrement de l'utilisateur", e);
@@ -160,6 +171,99 @@ public class UtilisateurRepositoryImplt implements UtilisateurRepository {
         } catch (SQLException e) {
             throw new RuntimeException(
                     "Erreur lors de la mise à jour du profil", e);
+        }
+    }
+
+    @Override
+    public void update(Utilisateur utilisateur, Connection connection) {
+        String sql = "UPDATE utilisateur SET nom_utilisateur = ?, prenom_utilisateur = ?, "
+                + "email = ?, telephone = ?, statut_utilisateur = ? WHERE id_utilisateur = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, utilisateur.getNomUtilisateur());
+            statement.setString(2, utilisateur.getPrenomUtilisateur());
+            statement.setString(3, utilisateur.getEmail());
+            statement.setString(4, utilisateur.getTelephone());
+            statement.setString(5, utilisateur.getStatutUtilisateur().name());
+            statement.setLong(6, utilisateur.getIdUtilisateur());
+            if (statement.executeUpdate() != 1) {
+                throw new IllegalArgumentException("Utilisateur introuvable");
+            }
+        } catch (SQLIntegrityConstraintViolationException e) {
+            throw new IllegalArgumentException("Cette adresse e-mail est déjà utilisée.", e);
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur lors de la modification du compte", e);
+        }
+    }
+
+    @Override
+    public void updateActif(Long utilisateurId, boolean actif) {
+        executerMiseAJour("UPDATE utilisateur SET actif = ? WHERE id_utilisateur = ?",
+                "Erreur lors du changement d'état du compte", actif, utilisateurId);
+    }
+
+    @Override
+    public void updateMotDePasse(Long utilisateurId, String motDePasseHache) {
+        executerMiseAJour("UPDATE utilisateur SET mot_de_passe = ? WHERE id_utilisateur = ?",
+                "Erreur lors du changement de mot de passe", motDePasseHache, utilisateurId);
+    }
+
+    @Override
+    public long countMedecinsActifs() {
+        String sql = "SELECT COUNT(*) FROM utilisateur "
+                + "WHERE statut_utilisateur = 'MEDECIN' AND actif = TRUE";
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            return resultSet.next() ? resultSet.getLong(1) : 0;
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur lors du comptage des médecins", e);
+        }
+    }
+
+    @Override
+    public void creerProfilMedecin(Long utilisateurId, String specialite, String numeroOrdre,
+                                   Connection connection) {
+        String sql = "INSERT INTO medecin (utilisateur_id, specialite, numero_ordre) "
+                + "SELECT ?, ?, ? FROM DUAL "
+                + "WHERE NOT EXISTS (SELECT 1 FROM medecin WHERE utilisateur_id = ?)";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, utilisateurId);
+            statement.setString(2, specialite);
+            statement.setString(3, numeroOrdre);
+            statement.setLong(4, utilisateurId);
+            statement.executeUpdate();
+        } catch (SQLIntegrityConstraintViolationException e) {
+            throw new IllegalArgumentException("Ce numéro d'ordre est déjà utilisé.", e);
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur lors de la création de la fiche médecin", e);
+        }
+    }
+
+    @Override
+    public void creerProfilSecretaire(Long utilisateurId, String telephone, Connection connection) {
+        String sql = "INSERT INTO secretaire (utilisateur_id, telephone) "
+                + "SELECT ?, ? FROM DUAL "
+                + "WHERE NOT EXISTS (SELECT 1 FROM secretaire WHERE utilisateur_id = ?)";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, utilisateurId);
+            statement.setString(2, telephone);
+            statement.setLong(3, utilisateurId);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur lors de la création de la fiche secrétaire", e);
+        }
+    }
+
+    private void executerMiseAJour(String sql, String messageErreur, Object valeur, Long utilisateurId) {
+        try (Connection connection = connectionFactory.createConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, valeur);
+            statement.setObject(2, utilisateurId);
+            if (statement.executeUpdate() != 1) {
+                throw new IllegalArgumentException("Utilisateur introuvable");
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(messageErreur, e);
         }
     }
 

@@ -1,6 +1,7 @@
 package ma.dental_ops;
 
 import junit.framework.TestCase;
+import ma.dental_ops.service.api.PasswordEncoder;
 import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.common.security.AuthenticationException;
 import ma.dental_ops.domain.Utilisateur;
@@ -80,12 +81,20 @@ public class AuthServiceTest extends TestCase {
         }
     }
 
-    private static final class FakeRepository
+    private static class FakeRepositoryBase
             implements UtilisateurRepository {
+        @Override public Utilisateur save(Utilisateur u, java.sql.Connection c) { return save(u); }
+        @Override public void update(Utilisateur u, java.sql.Connection c) { }
+        @Override public void updateActif(Long id, boolean actif) { }
+        @Override public void updateMotDePasse(Long id, String hash) { }
+        @Override public long countMedecinsActifs() { return 1; }
+        @Override public void creerProfilMedecin(Long id, String s, String n, java.sql.Connection c) { }
+        @Override public void creerProfilSecretaire(Long id, String t, java.sql.Connection c) { }
+
 
         private final Utilisateur user;
 
-        private FakeRepository(Utilisateur user) {
+        private FakeRepositoryBase(Utilisateur user) {
             this.user = user;
         }
 
@@ -120,6 +129,72 @@ public class AuthServiceTest extends TestCase {
             user.setNomUtilisateur(nom);
             user.setPrenomUtilisateur(prenom);
             user.setTelephone(telephone);
+        }
+    }
+
+    public void testConnexionParAdresseEmail() {
+        AuthServiceImpl service =
+                new AuthServiceImpl(new FakeRepository(creerUtilisateur(true)));
+
+        Utilisateur resultat = service.login("  test@example.com ", "pass123");
+
+        assertEquals("test", resultat.getLogin());
+    }
+
+    public void testChampsVidesRefusesSansInterrogerLaBase() {
+        CountingRepository repository = new CountingRepository(creerUtilisateur(true));
+        AuthServiceImpl service = new AuthServiceImpl(repository);
+
+        String[][] saisies = {{"", "pass123"}, {"test", ""}, {null, null}, {"   ", "pass123"}};
+        for (String[] saisie : saisies) {
+            try {
+                service.login(saisie[0], saisie[1]);
+                fail("une AuthenticationException etait attendue");
+            } catch (AuthenticationException expected) {
+                // CA-01 : meme message generique que pour un mauvais mot de passe.
+                assertEquals("Identifiant ou mot de passe incorrect.", expected.getMessage());
+            }
+        }
+        assertEquals(0, repository.appels);
+    }
+
+    public void testUtiliseLePasswordEncoderInjecte() {
+        Utilisateur user = creerUtilisateur(true);
+        user.setMotDePasse("hash-factice");
+        PasswordEncoder encoderFactice = new PasswordEncoder() {
+            @Override public String encode(String clair) { return "hash-factice"; }
+            @Override public boolean matches(String clair, String hash) {
+                return "secret".equals(clair) && "hash-factice".equals(hash);
+            }
+        };
+        AuthServiceImpl service = new AuthServiceImpl(new FakeRepository(user), encoderFactice);
+
+        assertNotNull(service.login("test", "secret"));
+    }
+
+    private static final class CountingRepository extends FakeRepositoryBase {
+        private int appels;
+
+        private CountingRepository(Utilisateur user) {
+            super(user);
+        }
+
+        @Override
+        public Utilisateur findByLogin(String login) {
+            appels++;
+            return super.findByLogin(login);
+        }
+
+        @Override
+        public Utilisateur findByEmail(String email) {
+            appels++;
+            return super.findByEmail(email);
+        }
+    }
+
+    private static final class FakeRepository extends FakeRepositoryBase {
+        private FakeRepository(Utilisateur user) {
+            super(user);
         }
     }
 }

@@ -26,7 +26,9 @@ if (!(Test-Path src/main/resources/application.properties)) {
 }
 ```
 
-Dans la copie, réglez `DataSource.url` sur le port publié par Docker et `DataSource.pass` sur le mot de passe configuré pour MySQL. Le fichier local est ignoré par Git. Les clés `repository.*` et `service.*` indiquent les classes que le contexte instancie au démarrage.
+Dans la copie, réglez `dataSource.url` sur le port publié par Docker et `dataSource.pass` sur le mot de passe configuré pour MySQL (les anciennes clés `DataSource.*` restent acceptées). Le fichier local est ignoré par Git. Les clés `repository.*`, `service.*` et `controller.*` indiquent les classes que le contexte instancie au démarrage.
+
+L'application cherche `application.properties` dans cet ordre : chemin donné avec `-Ddentalsoft.config=...`, dossier courant, dossier du JAR, puis `src/main/resources` (lancement depuis IntelliJ).
 
 ## 1. Demarrer la base de donnees
 
@@ -43,7 +45,6 @@ Comptes de test crees par le seed :
 
 | Login        | Mot de passe     | Role           | Actif |
 |--------------|------------------|----------------|-------|
-| admin        | Admin123!        | ADMINISTRATEUR | oui   |
 | medecin      | Medecin123!      | MEDECIN        | oui   |
 | secretaire   | Secretaire123!   | SECRETAIRE     | oui   |
 | inactif      | Inactif123!      | SECRETAIRE     | non (connexion refusee) |
@@ -83,6 +84,27 @@ mvn exec:java "-Dexec.mainClass=ma.dental_ops.App"
 ```
 
 ou via votre IDE, en executant directement la classe `App`.
+
+### Lancer le JAR executable
+
+`mvn -B clean package` (ou la commande Docker de l'etape 2) produit `target/DentalSoft.jar`, qui
+contient deja ses dependances. La configuration de la base n'est **pas** dans le JAR : elle reste
+dans un fichier `application.properties` place a cote.
+
+```powershell
+mkdir livraison
+Copy-Item target/DentalSoft.jar livraison/
+Copy-Item src/main/resources/application.properties.example livraison/application.properties
+# adapter dataSource.url, dataSource.user et dataSource.pass dans livraison/application.properties
+cd livraison
+java -jar DentalSoft.jar
+```
+
+Pour utiliser un fichier place ailleurs :
+
+```powershell
+java -Ddentalsoft.config=C:\chemin\application.properties -jar DentalSoft.jar
+```
 
 ## Depannage
 
