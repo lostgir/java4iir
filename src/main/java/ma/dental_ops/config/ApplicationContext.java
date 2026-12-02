@@ -24,7 +24,7 @@ import java.util.Properties;
 /**
  * Contexte IoC minimal de DentalSoft.
  *
- * <p>Les classes concretes proviennent de application.properties. Le contexte
+ * <p>Les classes concrete proviennent deapplication.properties. Le contexte
  * les cree par Reflection et injecte leurs dependances par constructeur.</p>
  */
 public final class ApplicationContext {
