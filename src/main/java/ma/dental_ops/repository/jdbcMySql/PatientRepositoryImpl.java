@@ -111,6 +111,34 @@ public class PatientRepositoryImpl implements PatientRepository {
     }
 
     @Override
+    public void update(Patient patient) {
+
+        String sql = """
+            UPDATE patient
+            SET nom = ?, prenom = ?, telephone = ?, email = ?
+            WHERE id_patient = ?
+        """;
+
+        try (Connection connection =
+                     connectionFactory.createConnection();
+             PreparedStatement ps = connection.prepareStatement(sql)) {
+
+            ps.setString(1, patient.getNom());
+            ps.setString(2, patient.getPrenom());
+            ps.setString(3, patient.getTelephone());
+            ps.setString(4, patient.getEmail());
+            ps.setLong(5, patient.getId());
+
+            if (ps.executeUpdate() != 1) {
+                throw new IllegalStateException("Patient introuvable pour la modification");
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur lors de la modification du patient", e);
+        }
+    }
+
+    @Override
     public void updateArchiveStatus(Long id, boolean archive) {
 
         String sql = "UPDATE patient SET archive = ? WHERE id_patient = ?";

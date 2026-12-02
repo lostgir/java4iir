@@ -1,15 +1,14 @@
 
 package ma.dental_ops;
 
-import ma.dental_ops.domain.Patient;
 import ma.dental_ops.domain.DossierMedical;
 import ma.dental_ops.repository.api.PatientRepository;
 import ma.dental_ops.repository.api.DossierMedicalRepository;
 import ma.dental_ops.config.ApplicationContext;
 import ma.dental_ops.service.api.PatientService;
+import ma.dental_ops.dto.PatientRequestDTO;
 import ma.dental_ops.dto.PatientSecretariatDTO;
-
-import java.time.LocalDate;
+import ma.dental_ops.dto.ResponseDTO;
 
 public class TestPatientService {
 
@@ -24,21 +23,22 @@ public class TestPatientService {
 
         // TEST 1 : US-02 - Création du patient
 
-        Patient patient = Patient.builder()
+        PatientRequestDTO patient = PatientRequestDTO.builder()
                 .nom("TestTransaction")
                 .prenom("Jean")
-                .dateNaissance(LocalDate.of(1990, 1, 1))
                 .telephone("0612345678")
                 .email("test.transaction@gmail.com")
+                .medecinId(1L)
                 .build();
 
-        Patient resultat = service.creerPatientAvecDossier(patient, 1L);
+        ResponseDTO<PatientSecretariatDTO> reponse = service.creerPatientAvecDossier(patient);
+        PatientSecretariatDTO resultat = reponse.data();
 
-        if (resultat != null && resultat.getId() != null) {
+        if (reponse.succes() && resultat.getId() != null) {
             System.out.println("Test US-02 (Création) : RÉUSSI");
             System.out.println("ID Patient : " + resultat.getId());
         } else {
-            System.out.println("Test US-02 (Création) : ÉCHEC");
+            System.out.println("Test US-02 (Création) : ÉCHEC - " + reponse.message());
             return;
         }
 
@@ -71,25 +71,24 @@ public class TestPatientService {
 
         System.out.println("\n--- TEST ROLLBACK ---");
 
-        Patient patientTest = Patient.builder()
+        PatientRequestDTO patientTest = PatientRequestDTO.builder()
                 .nom("PatientRollback")
                 .prenom("Test")
-                .dateNaissance(LocalDate.of(1995, 5, 10))
                 .telephone("0600000000")
                 .email("rollback@gmail.com")
+                .medecinId(-999L) // médecin inexistant : la création du dossier échoue
                 .build();
 
-        try {
-            service.creerPatientAvecDossier(patientTest, -999L);
+        ResponseDTO<PatientSecretariatDTO> reponseRollback = service.creerPatientAvecDossier(patientTest);
+
+        if (reponseRollback.succes()) {
             System.out.println("Test ROLLBACK : ÉCHEC (aucune erreur provoquée)");
+        } else {
+            System.out.println("Erreur provoquée lors de la création du dossier : " + reponseRollback.message());
 
-        } catch (RuntimeException e) {
+            boolean patientEnBase = !patientRepo.searchByNomOrTelephone("PatientRollback").isEmpty();
 
-            System.out.println("Erreur provoquée lors de la création du dossier.");
-
-            Patient patientEnBase = patientRepo.findById(patientTest.getId());
-
-            if (patientEnBase == null) {
+            if (!patientEnBase) {
                 System.out.println("Test ROLLBACK : RÉUSSI");
                 System.out.println("Le patient n'a pas été conservé dans la base.");
             } else {
