@@ -26,8 +26,6 @@ CREATE TABLE IF NOT EXISTS utilisateur (
     telephone VARCHAR(20),
     mot_de_passe VARCHAR(255) NOT NULL,
     statut_utilisateur ENUM(
-                               'ADMINISTRATEUR',
-                               'REGULATEUR',
                                'SECRETAIRE',
                                'MEDECIN'
                            ) NOT NULL
@@ -359,75 +357,16 @@ CREATE TABLE IF NOT EXISTS historique_action (
 -- FIN DU SCHEMA : 20 TABLES
 -- =====================================================
 
-CREATE TABLE IF NOT EXISTS facture_sequence (
-    annee INT PRIMARY KEY,
-    dernier_numero INT NOT NULL DEFAULT 0,
-    CONSTRAINT chk_sequence_facture CHECK (dernier_numero BETWEEN 0 AND 99999)
-) ENGINE=InnoDB;
+-- =====================================================
+-- 21. CABINET (US-18, CA-07 : parametres du cabinet, une seule ligne)
+-- =====================================================
 
--- PV-07 : les contrôles applicatifs sont dans FacturationService.
--- Les verrous sur la facture sérialisent aussi annulation et encaissement.
-DELIMITER $$
-CREATE TRIGGER facture_figee BEFORE UPDATE ON facture FOR EACH ROW
-BEGIN
-    IF OLD.statut IN ('VALIDEE','PAYEE','ANNULEE') AND (
-        NOT (NEW.numero <=> OLD.numero) OR NOT (NEW.patient_id <=> OLD.patient_id)
-        OR NOT (NEW.patient_nom <=> OLD.patient_nom) OR NOT (NEW.consultation_id <=> OLD.consultation_id)
-        OR NOT (NEW.date_facture <=> OLD.date_facture) OR NOT (NEW.montant_total <=> OLD.montant_total)
-        OR NOT (NEW.date_validation <=> OLD.date_validation)) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Les montants et informations de la facture sont figes';
-    END IF;
-    IF OLD.statut = 'ANNULEE' OR (OLD.statut = 'PAYEE' AND NEW.statut <> 'PAYEE')
-       OR (OLD.statut = 'VALIDEE' AND NEW.statut = 'EN_ATTENTE') THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Transition de statut de facture interdite';
-    END IF;
-    IF NEW.statut = 'ANNULEE' AND EXISTS (
-        SELECT 1 FROM paiement WHERE facture_id = OLD.id_facture AND statut = 'PAYE') THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Annulation impossible avec paiement';
-    END IF;
-END$$
-CREATE TRIGGER facture_ligne_insert BEFORE INSERT ON detail_facture FOR EACH ROW
-BEGIN
-    DECLARE etat VARCHAR(20);
-    SELECT statut INTO etat FROM facture WHERE id_facture = NEW.facture_id FOR UPDATE;
-    IF etat <> 'EN_ATTENTE' THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Les lignes de cette facture sont figees';
-    END IF;
-END$$
-CREATE TRIGGER facture_ligne_update BEFORE UPDATE ON detail_facture FOR EACH ROW
-BEGIN
-    DECLARE etat VARCHAR(20);
-    SELECT statut INTO etat FROM facture WHERE id_facture = OLD.facture_id FOR UPDATE;
-    IF etat <> 'EN_ATTENTE' OR NEW.facture_id <> OLD.facture_id THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Les lignes de cette facture sont figees';
-    END IF;
-END$$
-CREATE TRIGGER facture_ligne_delete BEFORE DELETE ON detail_facture FOR EACH ROW
-BEGIN
-    DECLARE etat VARCHAR(20);
-    SELECT statut INTO etat FROM facture WHERE id_facture = OLD.facture_id FOR UPDATE;
-    IF etat <> 'EN_ATTENTE' THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Les lignes de cette facture sont figees';
-    END IF;
-END$$
-CREATE TRIGGER facture_paiement_insert BEFORE INSERT ON paiement FOR EACH ROW
-BEGIN
-    DECLARE etat VARCHAR(20);
-    IF NEW.facture_id IS NOT NULL THEN
-        SELECT statut INTO etat FROM facture WHERE id_facture = NEW.facture_id FOR UPDATE;
-        IF etat = 'ANNULEE' AND NEW.statut = 'PAYE' THEN
-            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Paiement refuse sur facture annulee';
-        END IF;
-    END IF;
-END$$
-CREATE TRIGGER facture_paiement_update BEFORE UPDATE ON paiement FOR EACH ROW
-BEGIN
-    DECLARE etat VARCHAR(20);
-    IF NEW.facture_id IS NOT NULL THEN
-        SELECT statut INTO etat FROM facture WHERE id_facture = NEW.facture_id FOR UPDATE;
-        IF etat = 'ANNULEE' AND NEW.statut = 'PAYE' THEN
-            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Paiement refuse sur facture annulee';
-        END IF;
-    END IF;
-END$$
-DELIMITER ;
+CREATE TABLE IF NOT EXISTS cabinet (
+    id_cabinet TINYINT PRIMARY KEY DEFAULT 1,
+    nom VARCHAR(150) NOT NULL,
+    adresse VARCHAR(255),
+    telephone VARCHAR(20),
+    email VARCHAR(150),
+    logo_chemin VARCHAR(255),
+    CONSTRAINT chk_cabinet_unique CHECK (id_cabinet = 1)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

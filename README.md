@@ -26,7 +26,9 @@ if (!(Test-Path src/main/resources/application.properties)) {
 }
 ```
 
-Dans la copie, réglez `DataSource.url` sur le port publié par Docker et `DataSource.pass` sur le mot de passe configuré pour MySQL. Le fichier local est ignoré par Git. Les clés `repository.*` et `service.*` indiquent les classes que le contexte instancie au démarrage.
+Dans la copie, réglez `dataSource.url` sur le port publié par Docker et `dataSource.pass` sur le mot de passe configuré pour MySQL (les anciennes clés `DataSource.*` restent acceptées). Le fichier local est ignoré par Git. Les clés `repository.*`, `service.*` et `controller.*` indiquent les classes que le contexte instancie au démarrage.
+
+L'application cherche `application.properties` dans cet ordre : chemin donné avec `-Ddentalsoft.config=...`, dossier courant, dossier du JAR, puis `src/main/resources` (lancement depuis IntelliJ).
 
 ## 1. Demarrer la base de donnees
 
@@ -43,7 +45,6 @@ Comptes de test crees par le seed :
 
 | Login        | Mot de passe     | Role           | Actif |
 |--------------|------------------|----------------|-------|
-| admin        | Admin123!        | ADMINISTRATEUR | oui   |
 | medecin      | Medecin123!      | MEDECIN        | oui   |
 | secretaire   | Secretaire123!   | SECRETAIRE     | oui   |
 | inactif      | Inactif123!      | SECRETAIRE     | non (connexion refusee) |
@@ -84,42 +85,26 @@ mvn exec:java "-Dexec.mainClass=ma.dental_ops.App"
 
 ou via votre IDE, en executant directement la classe `App`.
 
-## Facturation (E-06)
+### Lancer le JAR executable
 
-Sur une base existante, appliquer une seule fois `database/migrations/V6__facturation.sql`
-après V5. Sauvegarder la base avant la migration. Elle conserve les factures,
-leurs montants et leurs statuts, attribue les numéros historiques par année et
-initialise la séquence. Elle refuse les doublons de consultation existants, qui
-doivent être examinés avant de la relancer. Une base neuve utilise directement
-le schéma et le seed actualisés.
+`mvn -B clean package` (ou la commande Docker de l'etape 2) produit `target/DentalSoft.jar`, qui
+contient deja ses dependances. La configuration de la base n'est **pas** dans le JAR : elle reste
+dans un fichier `application.properties` place a cote.
 
-Ajouter ces clés au fichier local `application.properties`.
-
-```properties
-repository.facture=ma.dental_ops.repository.jdbcMySql.FactureDAOImpl
-service.facturation=ma.dental_ops.service.implementation.FacturationServiceImpl
+```powershell
+mkdir livraison
+Copy-Item target/DentalSoft.jar livraison/
+Copy-Item src/main/resources/application.properties.example livraison/application.properties
+# adapter dataSource.url, dataSource.user et dataSource.pass dans livraison/application.properties
+cd livraison
+java -jar DentalSoft.jar
 ```
 
-La secrétaire ouvre **Facturation**, choisit une consultation validée dans la liste
-patient/date, puis clique sur **Générer**. Le service copie les interventions et
-leurs prix appliqués, calcule le total en BigDecimal et réserve le numéro
-`FAC-AAAA-NNNNN` sous verrou annuel. Un nouvel appel pour la même consultation
-renvoie la même facture, même si elle a été annulée.
+Pour utiliser un fichier place ailleurs :
 
-**Valider** fige la facture. **Annuler** exige un motif et refuse tout paiement actif.
-Le médecin dispose de la lecture, de la prévisualisation et de l'impression.
-Le document A4 paginé utilise les lignes enregistrées et indique le statut.
-La réimpression ne génère aucune nouvelle facture. Le total est affiché en MAD.
-Les modifications des tarifs catalogue n'affectent jamais les lignes déjà générées.
-
-Les tests unitaires s'exécutent avec le build Docker habituel.
-`FacturationRepositoryIT` exige une base MySQL jetable `facturation_test`,
-initialisée avec le schéma V6 complet, et réinitialise ses tables de test.
-Exécuter `junit.textui.TestRunner ma.dental_ops.FacturationRepositoryIT` avec
-un dossier de configuration dédié en premier dans le classpath, puis
-`target/test-classes`, `target/classes`, JUnit et le pilote MySQL.
-Les cas couvrent 400 + 450 = 850 MAD, l'instantané des prix, la concurrence,
-le rollback de séquence, les droits, l'annulation et la réimpression.
+```powershell
+java -Ddentalsoft.config=C:\chemin\application.properties -jar DentalSoft.jar
+```
 
 ## Depannage
 ### Consultations médicales (US-08)

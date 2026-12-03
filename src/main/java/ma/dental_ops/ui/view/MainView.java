@@ -5,14 +5,11 @@ import ma.dental_ops.common.enums.Droit;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.config.ApplicationContext;
 import ma.dental_ops.service.api.ChargeService;
-import ma.dental_ops.service.api.ConsultationService;
-import ma.dental_ops.service.api.FacturationService;
-import ma.dental_ops.service.api.DashboardService;
 import ma.dental_ops.service.api.FileAttenteService;
-import ma.dental_ops.service.api.PatientService;
-import ma.dental_ops.service.api.UtilisateurService;
 import ma.dental_ops.ui.controller.ChargeController;
 import ma.dental_ops.ui.controller.DashboardController;
+import ma.dental_ops.ui.controller.GestionComptesController;
+import ma.dental_ops.ui.view.comptes.ComptesView;
 import ma.dental_ops.ui.controller.PatientController;
 import ma.dental_ops.ui.controller.UtilisateurController;
 
@@ -72,9 +69,9 @@ public class MainView extends JFrame {
         boolean fileAttente = session.peut(Droit.GERER_AGENDA);
         boolean patients = session.peut(Droit.GERER_PATIENTS);
         boolean profil = utilisateurConnecte != null && session.peut(Droit.GERER_PROFIL);
+        boolean comptes = session.peut(Droit.GERER_UTILISATEURS);
         int nombreBoutons = Math.max(1, (dashboard ? 1 : 0) + (charges ? 1 : 0) + (fileAttente ? 1 : 0)
-                + (patients ? 1 : 0) + (profil ? 1 : 0) + (onLogout != null ? 1 : 0)
-                + (consultations ? 1 : 0) + (finances ? 1 : 0));
+                + (patients ? 1 : 0) + (comptes ? 1 : 0) + (profil ? 1 : 0) + (onLogout != null ? 1 : 0));
         JPanel boutons = new JPanel(new GridLayout(nombreBoutons, 1, 15, 15));
         boutons.setBackground(Color.WHITE);
 
@@ -113,16 +110,24 @@ public class MainView extends JFrame {
         if (patients) {
             JButton btnPatients = new JButton("Rechercher des patients");
             styliserBouton(btnPatients);
-            btnPatients.addActionListener(e -> new PatientListView(new PatientController(
-                    context.getBean(PatientService.class)))
+            btnPatients.addActionListener(e -> new PatientListView(
+                    context.getBean(PatientController.class))
                     .setVisible(true));
             boutons.add(btnPatients);
+        }
+        if (comptes) {
+            // US-18 : reserve au medecin (le service verifie aussi le droit).
+            JButton btnComptes = new JButton("Gestion des comptes");
+            styliserBouton(btnComptes);
+            btnComptes.addActionListener(e -> new ComptesView(
+                    context.getBean(GestionComptesController.class)).setVisible(true));
+            boutons.add(btnComptes);
         }
         if (profil) {
             JButton btnProfil = new JButton("Mon profil");
             styliserBouton(btnProfil);
             btnProfil.addActionListener(e -> new MonProfilView(this, this.utilisateurConnecte,
-                    new UtilisateurController(context.getBean(UtilisateurService.class)), p -> this.utilisateurConnecte = p).setVisible(true));
+                    context.getBean(UtilisateurController.class), p -> this.utilisateurConnecte = p).setVisible(true));
             boutons.add(btnProfil);
         }
         if (onLogout != null) {
@@ -162,7 +167,7 @@ public class MainView extends JFrame {
     }
 
     private void ouvrirDashboard() {
-        DashboardController controller = new DashboardController(context.getBean(DashboardService.class));
+        DashboardController controller = context.getBean(DashboardController.class);
         DashboardView view = new DashboardView(controller, this::creerFileAttente);
         view.setVisible(true);
     }

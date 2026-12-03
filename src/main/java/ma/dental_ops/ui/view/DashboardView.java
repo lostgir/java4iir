@@ -1,5 +1,7 @@
 package ma.dental_ops.ui.view;
 
+import ma.dental_ops.common.security.Session;
+import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.ui.controller.DashboardController;
 
 import javax.swing.*;
@@ -107,7 +109,7 @@ public class DashboardView extends JFrame {
         JPanel informations = new JPanel(new GridLayout(2, 1, 0, 4));
         informations.setBackground(Color.WHITE);
 
-        JLabel nomUtilisateur = new JLabel("Administrateur");
+        JLabel nomUtilisateur = new JLabel(nomConnecte());
         nomUtilisateur.setFont(new Font("Arial", Font.BOLD, 13));
 
         JLabel roleUtilisateur = new JLabel("Gestion du cabinet");
@@ -362,5 +364,13 @@ public class DashboardView extends JFrame {
         }
 
         return bouton;
+    }
+
+    private static String nomConnecte() {
+        Utilisateur u = Session.getInstance().getUtilisateurConnecte();
+        if (u == null) {
+            return "DentalSoft";
+        }
+        return (u.getPrenomUtilisateur() + " " + u.getNomUtilisateur()).trim();
     }
 }
