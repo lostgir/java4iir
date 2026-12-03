@@ -28,5 +28,7 @@ public enum Droit {
     /** Charges du cabinet (médecin). */
     GERER_CHARGES,
     /** Référentiels des actes et des médicaments (médecin). */
-    GERER_REFERENTIELS
+    GERER_REFERENTIELS,
+    /** Déclarer et supprimer ses indisponibilités (médecin, US-04). */
+    DECLARER_INDISPONIBILITES
 }

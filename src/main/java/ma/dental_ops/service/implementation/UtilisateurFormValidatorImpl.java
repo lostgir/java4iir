@@ -1,6 +1,7 @@
 package ma.dental_ops.service.implementation;
 
 import ma.dental_ops.common.enums.StatutUtilisateur;
+import ma.dental_ops.dto.cabinet.CabinetDto;
 import ma.dental_ops.dto.utilisateur.UtilisateurCreateRequest;
 import ma.dental_ops.dto.utilisateur.UtilisateurUpdateRequest;
 import ma.dental_ops.service.api.UtilisateurFormValidator;
@@ -72,6 +73,31 @@ public class UtilisateurFormValidatorImpl implements UtilisateurFormValidator {
         }
         if (motDePasse != null && !motDePasse.isEmpty() && !motDePasse.equals(confirmation)) {
             erreurs.put(CHAMP_CONFIRMATION, "La confirmation ne correspond pas au mot de passe.");
+        }
+        return erreurs;
+    }
+
+    @Override
+    public Map<String, String> validerCabinet(CabinetDto p) {
+        Map<String, String> erreurs = new LinkedHashMap<>();
+        if (p == null || vide(p.nom())) {
+            erreurs.put(CHAMP_NOM, "Le nom du cabinet est obligatoire.");
+            return erreurs;
+        }
+        if (p.nom().trim().length() > 150) {
+            erreurs.put(CHAMP_NOM, "Le nom ne doit pas dépasser 150 caractères.");
+        }
+        if (p.adresse() != null && p.adresse().trim().length() > 255) {
+            erreurs.put(CHAMP_ADRESSE, "L'adresse ne doit pas dépasser 255 caractères.");
+        }
+        if (!vide(p.telephone()) && !TELEPHONE.matcher(p.telephone().trim()).matches()) {
+            erreurs.put(CHAMP_TELEPHONE, "Numéro de téléphone invalide.");
+        }
+        if (!vide(p.email()) && !EMAIL.matcher(p.email().trim()).matches()) {
+            erreurs.put(CHAMP_EMAIL, "Adresse e-mail invalide.");
+        }
+        if (p.logoChemin() != null && p.logoChemin().trim().length() > 255) {
+            erreurs.put(CHAMP_LOGO, "Le chemin du logo est trop long.");
         }
         return erreurs;
     }

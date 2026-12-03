@@ -4,25 +4,22 @@ import ma.dental_ops.dto.cabinet.CabinetDto;
 import ma.dental_ops.dto.utilisateur.UtilisateurCreateRequest;
 import ma.dental_ops.dto.utilisateur.UtilisateurDto;
 import ma.dental_ops.dto.utilisateur.UtilisateurUpdateRequest;
-import ma.dental_ops.service.api.CabinetService;
 import ma.dental_ops.service.api.GestionComptesService;
 
 import java.util.List;
 import java.util.Objects;
 
 /**
- * US-18 : relie l'écran « Comptes et paramètres du cabinet » (E-12) aux services.
+ * US-18 : relie l'écran « Comptes et paramètres du cabinet » (E-12) au service.
  * Les erreurs (ValidationException, AccesRefuseException...) remontent à la vue,
  * qui les affiche par champ.
  */
 public class GestionComptesController {
 
     private final GestionComptesService gestionComptesService;
-    private final CabinetService cabinetService;
 
-    public GestionComptesController(GestionComptesService gestionComptesService, CabinetService cabinetService) {
+    public GestionComptesController(GestionComptesService gestionComptesService) {
         this.gestionComptesService = Objects.requireNonNull(gestionComptesService);
-        this.cabinetService = Objects.requireNonNull(cabinetService);
     }
 
     public List<UtilisateurDto> listerComptes() {
@@ -50,10 +47,10 @@ public class GestionComptesController {
     }
 
     public CabinetDto getParametresCabinet() {
-        return cabinetService.getParametres();
+        return gestionComptesService.getParametresCabinet();
     }
 
     public CabinetDto enregistrerParametresCabinet(CabinetDto parametres) {
-        return cabinetService.enregistrerParametres(parametres);
+        return gestionComptesService.enregistrerParametresCabinet(parametres);
     }
 }

@@ -24,6 +24,8 @@ public class SecuriteDroitsTest extends TestCase {
         assertTrue(RoleDroits.accorde(StatutUtilisateur.MEDECIN, Droit.GERER_UTILISATEURS));
         assertFalse(RoleDroits.accorde(StatutUtilisateur.SECRETAIRE, Droit.GERER_UTILISATEURS));
         assertEquals(2, StatutUtilisateur.values().length);
+        assertTrue(RoleDroits.accorde(StatutUtilisateur.MEDECIN, Droit.DECLARER_INDISPONIBILITES));
+        assertFalse(RoleDroits.accorde(StatutUtilisateur.SECRETAIRE, Droit.DECLARER_INDISPONIBILITES));
     }
 
     public void testSecretaireSansDossierMedicalNiCharges() {

@@ -7,6 +7,8 @@ import ma.dental_ops.dto.utilisateur.UtilisateurUpdateRequest;
 import ma.dental_ops.service.api.UtilisateurFormValidator;
 import ma.dental_ops.ui.controller.GestionComptesController;
 import ma.dental_ops.ui.model.UtilisateurTableModel;
+import ma.dental_ops.ui.view.charte.BoutonCharte;
+import ma.dental_ops.ui.view.charte.Charte;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
@@ -29,17 +31,17 @@ public class CompteFormDialog extends JDialog {
     private final UtilisateurDto compte;
     private final ChampsFormulaire formulaire = new ChampsFormulaire();
 
-    private final JTextField nom = new JTextField(22);
-    private final JTextField prenom = new JTextField(22);
-    private final JTextField login = new JTextField(22);
-    private final JTextField email = new JTextField(22);
-    private final JTextField telephone = new JTextField(22);
+    private final JTextField nom = Charte.champ(new JTextField(18));
+    private final JTextField prenom = Charte.champ(new JTextField(18));
+    private final JTextField login = Charte.champ(new JTextField(18));
+    private final JTextField email = Charte.champ(new JTextField(18));
+    private final JTextField telephone = Charte.champ(new JTextField(18));
     private final JComboBox<StatutUtilisateur> role = new JComboBox<>(new StatutUtilisateur[]{
             StatutUtilisateur.SECRETAIRE, StatutUtilisateur.MEDECIN});
-    private final JPasswordField motDePasse = new JPasswordField(22);
-    private final JPasswordField confirmation = new JPasswordField(22);
-    private final JTextField specialite = new JTextField(22);
-    private final JTextField numeroOrdre = new JTextField(22);
+    private final JPasswordField motDePasse = Charte.champ(new JPasswordField(18));
+    private final JPasswordField confirmation = Charte.champ(new JPasswordField(18));
+    private final JTextField specialite = Charte.champ(new JTextField(18));
+    private final JTextField numeroOrdre = Charte.champ(new JTextField(18));
 
     private boolean enregistre;
 
@@ -58,17 +60,18 @@ public class CompteFormDialog extends JDialog {
             }
         });
 
-        formulaire.ajouter(UtilisateurFormValidator.CHAMP_NOM, "Nom *", nom);
-        formulaire.ajouter(UtilisateurFormValidator.CHAMP_PRENOM, "Prénom *", prenom);
-        formulaire.ajouter(UtilisateurFormValidator.CHAMP_LOGIN, "Login *", login);
-        formulaire.ajouter(UtilisateurFormValidator.CHAMP_EMAIL, "E-mail *", email);
-        formulaire.ajouter(UtilisateurFormValidator.CHAMP_TELEPHONE, "Téléphone", telephone);
-        formulaire.ajouter(UtilisateurFormValidator.CHAMP_ROLE, "Rôle *", role);
+        Charte.liste(role);
+        formulaire.ajouterDemi(UtilisateurFormValidator.CHAMP_PRENOM, "Prénom *", prenom);
+        formulaire.ajouterDemi(UtilisateurFormValidator.CHAMP_NOM, "Nom *", nom);
+        formulaire.ajouterDemi(UtilisateurFormValidator.CHAMP_LOGIN, "Login *", login);
+        formulaire.ajouterDemi(UtilisateurFormValidator.CHAMP_ROLE, "Rôle *", role);
+        formulaire.ajouterDemi(UtilisateurFormValidator.CHAMP_EMAIL, "E-mail *", email);
+        formulaire.ajouterDemi(UtilisateurFormValidator.CHAMP_TELEPHONE, "Téléphone", telephone);
         if (compte == null) {
-            formulaire.ajouter(UtilisateurFormValidator.CHAMP_MOT_DE_PASSE, "Mot de passe *", motDePasse);
-            formulaire.ajouter(UtilisateurFormValidator.CHAMP_CONFIRMATION, "Confirmation *", confirmation);
-            formulaire.ajouter("specialite", "Spécialité (médecin)", specialite);
-            formulaire.ajouter("numeroOrdre", "N° d'ordre (médecin)", numeroOrdre);
+            formulaire.ajouterDemi(UtilisateurFormValidator.CHAMP_MOT_DE_PASSE, "Mot de passe *", motDePasse);
+            formulaire.ajouterDemi(UtilisateurFormValidator.CHAMP_CONFIRMATION, "Confirmation *", confirmation);
+            formulaire.ajouterDemi("specialite", "Spécialité (médecin)", specialite);
+            formulaire.ajouterDemi("numeroOrdre", "N° d'ordre (médecin)", numeroOrdre);
             role.addActionListener(e -> majChampsMedecin());
             majChampsMedecin();
         } else {
@@ -81,22 +84,14 @@ public class CompteFormDialog extends JDialog {
             role.setSelectedItem(compte.role());
         }
 
-        JButton enregistrer = new JButton("Enregistrer");
-        JButton annuler = new JButton("Annuler");
+        BoutonCharte enregistrer = Charte.boutonPrincipal(compte == null ? "Créer le compte" : "Enregistrer", null);
+        BoutonCharte annuler = Charte.boutonSecondaire("Annuler", null);
         enregistrer.addActionListener(e -> enregistrer());
         annuler.addActionListener(e -> dispose());
-        getRootPane().setDefaultButton(enregistrer);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        actions.setBorder(BorderFactory.createEmptyBorder(0, 12, 12, 12));
-        actions.add(annuler);
-        actions.add(enregistrer);
-
-        setLayout(new BorderLayout());
-        add(formulaire, BorderLayout.CENTER);
-        add(actions, BorderLayout.SOUTH);
-        pack();
-        setLocationRelativeTo(parent);
+        ChampsFormulaire.habiller(this, compte == null ? "Nouveau compte" : "Modifier le compte",
+                compte == null ? "Le mot de passe sera haché et ne sera jamais affiché."
+                        : "Le login ne change pas. Un nouveau rôle s'applique à la prochaine connexion.",
+                formulaire, annuler, enregistrer);
     }
 
     /** @return true si le compte a été enregistré */
