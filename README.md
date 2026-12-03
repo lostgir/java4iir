@@ -26,7 +26,9 @@ if (!(Test-Path src/main/resources/application.properties)) {
 }
 ```
 
-Dans la copie, réglez `DataSource.url` sur le port publié par Docker et `DataSource.pass` sur le mot de passe configuré pour MySQL. Le fichier local est ignoré par Git. Les clés `repository.*` et `service.*` indiquent les classes que le contexte instancie au démarrage.
+Dans la copie, réglez `dataSource.url` sur le port publié par Docker et `dataSource.pass` sur le mot de passe configuré pour MySQL (les anciennes clés `DataSource.*` restent acceptées). Le fichier local est ignoré par Git. Les clés `repository.*`, `service.*` et `controller.*` indiquent les classes que le contexte instancie au démarrage.
+
+L'application cherche `application.properties` dans cet ordre : chemin donné avec `-Ddentalsoft.config=...`, dossier courant, dossier du JAR, puis `src/main/resources` (lancement depuis IntelliJ).
 
 ## 1. Demarrer la base de donnees
 
@@ -43,7 +45,6 @@ Comptes de test crees par le seed :
 
 | Login        | Mot de passe     | Role           | Actif |
 |--------------|------------------|----------------|-------|
-| admin        | Admin123!        | ADMINISTRATEUR | oui   |
 | medecin      | Medecin123!      | MEDECIN        | oui   |
 | secretaire   | Secretaire123!   | SECRETAIRE     | oui   |
 | inactif      | Inactif123!      | SECRETAIRE     | non (connexion refusee) |
@@ -84,7 +85,54 @@ mvn exec:java "-Dexec.mainClass=ma.dental_ops.App"
 
 ou via votre IDE, en executant directement la classe `App`.
 
+### Lancer le JAR executable
+
+`mvn -B clean package` (ou la commande Docker de l'etape 2) produit `target/DentalSoft.jar`, qui
+contient deja ses dependances. La configuration de la base n'est **pas** dans le JAR : elle reste
+dans un fichier `application.properties` place a cote.
+
+```powershell
+mkdir livraison
+Copy-Item target/DentalSoft.jar livraison/
+Copy-Item src/main/resources/application.properties.example livraison/application.properties
+# adapter dataSource.url, dataSource.user et dataSource.pass dans livraison/application.properties
+cd livraison
+java -jar DentalSoft.jar
+```
+
+Pour utiliser un fichier place ailleurs :
+
+```powershell
+java -Ddentalsoft.config=C:\chemin\application.properties -jar DentalSoft.jar
+```
+
 ## Depannage
+### Consultations médicales (US-08)
+
+Sur une base existante, exécuter une seule fois la migration
+`database/migrations/V5__consultation_statut.sql` dans la base de l'application.
+Les nouvelles installations utilisent directement le schéma actualisé.
+Les consultations antérieures reçoivent le statut `EN_COURS`.
+
+Ajouter cette ligne à votre `application.properties` local après la mise à jour.
+
+```properties
+service.consultation=ma.dental_ops.service.implementation.ConsultationServiceImpl
+```
+
+Se connecter comme médecin, ouvrir **Consultations médicales**, saisir un numéro
+de dossier et charger son historique. Pour créer une consultation, saisir aussi
+un numéro de RDV appartenant au patient de ce dossier. Sélectionner la consultation,
+saisir puis enregistrer l'observation. Le bouton **Clôturer (VALIDEE)** rend
+la consultation définitivement non modifiable. Le menu et les opérations
+cliniques sont réservés au médecin.
+
+Les tests JDBC `ConsultationRepositoryIT` exigent une base jetable nommée
+`consultation_us08_test` et recréent uniquement leurs trois tables de test.
+Pour les lancer, placer un `application.properties` dédié en premier dans le
+classpath, suivi de `target/test-classes`, `target/classes`, JUnit et du pilote
+MySQL, puis exécuter `junit.textui.TestRunner ma.dental_ops.ConsultationRepositoryIT`.
+
 
 - **"Impossible de se connecter a la base de donnees"** : verifiez que le conteneur `mysql` tourne
   (`docker compose ps`) et qu'aucun autre service n'occupe deja le port `3307`.

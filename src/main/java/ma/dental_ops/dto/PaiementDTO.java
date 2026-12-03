@@ -12,6 +12,7 @@ import java.time.LocalDate;
 public class PaiementDTO {
     private Long id;
     private Long factureId;
+    private String numeroFacture;
     private Long patientId;
     private String patient;
     private LocalDate datePaiement;

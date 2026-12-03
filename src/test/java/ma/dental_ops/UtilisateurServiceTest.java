@@ -64,8 +64,27 @@ public class UtilisateurServiceTest extends TestCase {
         }
     }
 
+    public void testFindByLoginEtParEmail() {
+        Utilisateur stored = Utilisateur.builder().idUtilisateur(3L).login("secretaire")
+                .email("secretaire@dentalsoft.ma").build();
+        UtilisateurServiceImpl service = new UtilisateurServiceImpl(new FakeRepository(stored));
+
+        assertSame(stored, service.findByLogin(" secretaire "));
+        assertNull(service.findByLogin("inconnu"));
+        assertNull(service.findByLogin("  "));
+        assertSame(stored, service.findByLoginOrEmail("secretaire@dentalsoft.ma"));
+    }
+
     private static final class FakeRepository
             implements UtilisateurRepository {
+        @Override public Utilisateur save(Utilisateur u, java.sql.Connection c) { return save(u); }
+        @Override public void update(Utilisateur u, java.sql.Connection c) { }
+        @Override public void updateActif(Long id, boolean actif) { }
+        @Override public void updateMotDePasse(Long id, String hash) { }
+        @Override public long countMedecinsActifs() { return 1; }
+        @Override public void creerProfilMedecin(Long id, String s, String n, java.sql.Connection c) { }
+        @Override public void creerProfilSecretaire(Long id, String t, java.sql.Connection c) { }
+
 
         private final Utilisateur stored;
         private long lastUpdatedId = -1L;
@@ -111,4 +130,4 @@ public class UtilisateurServiceTest extends TestCase {
             stored.setTelephone(telephone);
         }
     }
-}
+}

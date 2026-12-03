@@ -7,8 +7,6 @@ import ma.dental_ops.domain.Patient;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.CaisseJourDTO;
 import ma.dental_ops.dto.FactureDTO;
-import ma.dental_ops.dto.FactureRequestDTO;
-import ma.dental_ops.dto.LigneFactureDTO;
 import ma.dental_ops.dto.PageResult;
 import ma.dental_ops.dto.PaiementDTO;
 import ma.dental_ops.dto.PaiementRequestDTO;
@@ -61,8 +59,9 @@ public class CaisseServiceTest extends TestCase {
         assertTrue(service.getSituationFinanciere(1L).succes());
     }
 
-    public void testAdministrateurRefuse() {
-        connecter(StatutUtilisateur.ADMINISTRATEUR);
+    // Il n'y a plus de rôle administrateur : un compte sans rôle n'a aucun droit
+    public void testUtilisateurSansRoleRefuse() {
+        connecter(null);
         ResponseDTO<SituationFinanciereDTO> reponse = service.getSituationFinanciere(1L);
         assertFalse(reponse.succes());
         assertEquals(Session.MESSAGE_DROIT_REFUSE, reponse.message());
@@ -133,51 +132,17 @@ public class CaisseServiceTest extends TestCase {
     }
 
     // ---------------------------------------------------------------
-    // Création de facture, encaissement, annulation, caisse du jour
+    // Encaissement (factures validées par la facturation) et caisse du jour
     // ---------------------------------------------------------------
 
-    public void testCreerFactureCalculeLeTotal() {
-        ResponseDTO<FactureDTO> reponse = service.creerFacture(new FactureRequestDTO(1L, List.of(
-                new LigneFactureDTO("Détartrage", 1, new BigDecimal("350")),
-                new LigneFactureDTO("Radio", 2, new BigDecimal("250.00")))));
-
-        assertTrue(reponse.message(), reponse.succes());
-        assertEquals(new BigDecimal("850.00"), reponse.data().getMontantTotal());
-        assertEquals(new BigDecimal("850.00"), reponse.data().getResteAPayer());
-        assertEquals("EN_ATTENTE", reponse.data().getStatut());
-    }
-
-    public void testCreerFactureSansLigneRefuse() {
-        assertFalse(service.creerFacture(new FactureRequestDTO(1L, List.of())).succes());
-        assertTrue(factures.isEmpty());
-    }
-
-    public void testCreerFacturePrixNegatifRefuse() {
-        assertFalse(service.creerFacture(new FactureRequestDTO(1L, List.of(
-                new LigneFactureDTO("Soin", 1, new BigDecimal("-10"))))).succes());
-    }
-
-    public void testCreerFacturePatientArchiveRefuse() {
-        assertFalse(service.creerFacture(new FactureRequestDTO(2L, List.of(
-                new LigneFactureDTO("Soin", 1, new BigDecimal("100"))))).succes());
-    }
-
-    public void testMedecinNePeutPasFacturer() {
-        connecter(StatutUtilisateur.MEDECIN);
-        ResponseDTO<FactureDTO> reponse = service.creerFacture(new FactureRequestDTO(1L, List.of(
-                new LigneFactureDTO("Soin", 1, new BigDecimal("100")))));
-        assertFalse(reponse.succes());
-        assertEquals(Session.MESSAGE_DROIT_REFUSE, reponse.message());
-    }
-
-    // CA-31 de bout en bout : facture 850, paiement 300, reste 550
+    // CA-31 de bout en bout : facture validée de 850, paiement 300, reste 550, puis solde
     public void testEncaisserPartielPuisSolde() {
-        facture(1, "850.00", "0", "EN_ATTENTE");
+        facture(1, "850.00", "0", "VALIDEE");
 
         ResponseDTO<FactureDTO> r1 = service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("300"), "ESPECES"));
         assertTrue(r1.message(), r1.succes());
         assertEquals(new BigDecimal("550.00"), r1.data().getResteAPayer());
-        assertEquals("EN_ATTENTE", r1.data().getStatut());
+        assertEquals("VALIDEE", r1.data().getStatut());
         assertEquals(new BigDecimal("550.00"), service.getSituationFinanciere(1L).data().getResteAPayer());
 
         ResponseDTO<FactureDTO> r2 = service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("550"), "CARTE"));
@@ -186,40 +151,45 @@ public class CaisseServiceTest extends TestCase {
         assertEquals("PAYEE", r2.data().getStatut());
     }
 
+    public void testEncaisserFactureNonValideeRefuse() {
+        facture(1, "850.00", "0", "EN_ATTENTE");
+        ResponseDTO<FactureDTO> reponse = service.encaisserPaiement(new PaiementRequestDTO(1L, BigDecimal.TEN, "ESPECES"));
+        assertFalse(reponse.succes());
+        assertTrue(reponse.message(), reponse.message().contains("Facturation"));
+        assertEquals(0, factures.get(0).getMontantPaye().signum());
+    }
+
     public void testEncaisserPlusQueLeResteRefuse() {
-        facture(1, "850.00", "300.00", "EN_ATTENTE");
+        facture(1, "850.00", "300.00", "VALIDEE");
         ResponseDTO<FactureDTO> reponse = service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("600"), "ESPECES"));
         assertFalse(reponse.succes());
         assertEquals(new BigDecimal("300.00"), factures.get(0).getMontantPaye());
     }
 
     public void testEncaisserMontantNulOuModeInvalideRefuse() {
-        facture(1, "850.00", "0", "EN_ATTENTE");
+        facture(1, "850.00", "0", "VALIDEE");
         assertFalse(service.encaisserPaiement(new PaiementRequestDTO(1L, BigDecimal.ZERO, "ESPECES")).succes());
         assertFalse(service.encaisserPaiement(new PaiementRequestDTO(1L, BigDecimal.TEN, "CHEQUE")).succes());
         assertFalse(service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("1.234"), "ESPECES")).succes());
     }
 
-    public void testEncaisserFactureAnnuleeRefuse() {
+    public void testEncaisserFactureAnnuleeOuPayeeRefuse() {
         facture(1, "850.00", "0", "ANNULEE");
+        facture(2, "100.00", "100.00", "PAYEE");
         assertFalse(service.encaisserPaiement(new PaiementRequestDTO(1L, BigDecimal.TEN, "ESPECES")).succes());
+        assertFalse(service.encaisserPaiement(new PaiementRequestDTO(2L, BigDecimal.TEN, "ESPECES")).succes());
     }
 
-    public void testAnnulerFactureSansPaiement() {
-        facture(1, "850.00", "0", "EN_ATTENTE");
-        ResponseDTO<FactureDTO> reponse = service.annulerFacture(1L);
-        assertTrue(reponse.succes());
-        assertEquals("ANNULEE", factures.get(0).getStatut());
-    }
-
-    public void testAnnulerFactureAvecPaiementRefuse() {
-        facture(1, "850.00", "300.00", "EN_ATTENTE");
-        assertFalse(service.annulerFacture(1L).succes());
-        assertEquals("EN_ATTENTE", factures.get(0).getStatut());
+    public void testMedecinNePeutPasEncaisser() {
+        facture(1, "850.00", "0", "VALIDEE");
+        connecter(StatutUtilisateur.MEDECIN);
+        ResponseDTO<FactureDTO> reponse = service.encaisserPaiement(new PaiementRequestDTO(1L, BigDecimal.TEN, "ESPECES"));
+        assertFalse(reponse.succes());
+        assertEquals(Session.MESSAGE_DROIT_REFUSE, reponse.message());
     }
 
     public void testCaisseDuJourParMode() {
-        facture(1, "850.00", "0", "EN_ATTENTE");
+        facture(1, "850.00", "0", "VALIDEE");
         service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("300"), "ESPECES"));
         service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("100"), "CARTE"));
 
@@ -247,23 +217,13 @@ public class CaisseServiceTest extends TestCase {
                     .orElse(null);
         }
 
-        @Override public Long creerFacture(Long patientId, LocalDate date, BigDecimal total, List<LigneFactureDTO> lignes) {
-            long id = factures.size() + 1;
-            factures.add(FactureDTO.builder().id(id).patientId(patientId).dateFacture(date)
-                    .montantTotal(total).montantPaye(BigDecimal.ZERO).statut("EN_ATTENTE").build());
-            return id;
-        }
-
         @Override public void enregistrerPaiement(Long factureId, BigDecimal montant, LocalDate date, String mode) {
             FactureDTO f = factures.stream().filter(x -> x.getId().equals(factureId)).findFirst().orElseThrow();
+            if (!"VALIDEE".equals(f.getStatut())) throw new IllegalStateException("Seule une facture validée peut être encaissée.");
             f.setMontantPaye(f.getMontantPaye().add(montant));
             if (f.getMontantPaye().compareTo(f.getMontantTotal()) >= 0) f.setStatut("PAYEE");
             paiements.add(PaiementDTO.builder().id((long) paiements.size() + 1).factureId(factureId)
                     .patient("Youssef Alami").datePaiement(date).montant(montant).modePaiement(mode).build());
-        }
-
-        @Override public void updateStatut(Long factureId, String statut) {
-            factures.stream().filter(x -> x.getId().equals(factureId)).findFirst().orElseThrow().setStatut(statut);
         }
 
         @Override public List<PaiementDTO> findPaiementsDuJour(LocalDate date) {

@@ -1,8 +1,16 @@
+# =====================================================================
+# DentalSoft - configuration EXTERNE (ne pas mettre dans le JAR)
+# 1. Copier ce fichier a cote du JAR et le renommer application.properties
+#    (ou dans le dossier du projet pour lancer depuis IntelliJ).
+# 2. Adapter dataSource.url, dataSource.user et dataSource.pass.
+# 3. Lancer : java -jar DentalSoft.jar
+#    ou : java -Ddentalsoft.config=C:\chemin\application.properties -jar DentalSoft.jar
+# =====================================================================
 # Datasource-------------------------------------------------
-DataSource.driver=com.mysql.cj.jdbc.Driver
-DataSource.url=jdbc:mysql://127.0.0.1:3307/dental_ops_db
-DataSource.user=root
-DataSource.pass=CHANGE_ME
+dataSource.driver=com.mysql.cj.jdbc.Driver
+dataSource.url=jdbc:mysql://127.0.0.1:3307/dental_ops_db
+dataSource.user=root
+dataSource.pass=CHANGE_ME
 # Components-------------------------------------------------
 # Repositories
 repository.utilisateur=ma.dental_ops.repository.jdbcMySql.UtilisateurRepositoryImplt
@@ -12,11 +20,25 @@ repository.fileAttente=ma.dental_ops.repository.jdbcMySql.FileAttenteRepositoryI
 repository.rendezVous=ma.dental_ops.repository.jdbcMySql.RendezVousRepositoryImpl
 repository.consultation=ma.dental_ops.repository.jdbcMySql.ConsultationRepositoryImpl
 repository.charge=ma.dental_ops.repository.jdbcMySql.ChargeRepositoryImplt
+repository.cabinet=ma.dental_ops.repository.jdbcMySql.CabinetRepositoryImpl
 
 # Services
+service.transactionManager=ma.dental_ops.service.shared.transaction.JdbcTransactionManager
+service.passwordEncoder=ma.dental_ops.service.implementation.BCryptPasswordEncoder
+service.loginFormValidator=ma.dental_ops.service.implementation.LoginFormValidatorImpl
 service.auth=ma.dental_ops.service.implementation.AuthServiceImpl
 service.utilisateur=ma.dental_ops.service.implementation.UtilisateurServiceImpl
 service.patient=ma.dental_ops.service.implementation.PatientServiceImpl
 service.fileAttente=ma.dental_ops.service.implementation.FileAttenteServiceImpl
 service.dashboard=ma.dental_ops.service.implementation.DashboardServiceImpl
 service.charge=ma.dental_ops.service.implementation.ChargeServiceImpl
+service.utilisateurFormValidator=ma.dental_ops.service.implementation.UtilisateurFormValidatorImpl
+service.gestionComptes=ma.dental_ops.service.implementation.GestionComptesServiceImpl
+service.cabinet=ma.dental_ops.service.implementation.CabinetServiceImpl
+
+# Controleurs
+controller.login=ma.dental_ops.ui.controller.LoginController
+controller.patient=ma.dental_ops.ui.controller.PatientController
+controller.utilisateur=ma.dental_ops.ui.controller.UtilisateurController
+controller.dashboard=ma.dental_ops.ui.controller.DashboardController
+controller.gestionComptes=ma.dental_ops.ui.controller.GestionComptesController

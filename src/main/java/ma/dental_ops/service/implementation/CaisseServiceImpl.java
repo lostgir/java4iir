@@ -6,8 +6,6 @@ import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Patient;
 import ma.dental_ops.dto.CaisseJourDTO;
 import ma.dental_ops.dto.FactureDTO;
-import ma.dental_ops.dto.FactureRequestDTO;
-import ma.dental_ops.dto.LigneFactureDTO;
 import ma.dental_ops.dto.PaiementDTO;
 import ma.dental_ops.dto.PaiementRequestDTO;
 import ma.dental_ops.dto.ResponseDTO;
@@ -19,15 +17,20 @@ import ma.dental_ops.service.api.CaisseService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Caisse : situation financière (BF-31), encaissement et encaissements du jour.
+ * Les factures viennent de la facturation (FacturationService) : la caisse n'en crée pas,
+ * n'en annule pas, et n'encaisse que les factures VALIDEE.
+ */
 public class CaisseServiceImpl implements CaisseService {
 
+    private static final String VALIDEE = "VALIDEE";
     private static final String PAYEE = "PAYEE";
     private static final String ANNULEE = "ANNULEE";
 
@@ -95,62 +98,6 @@ public class CaisseServiceImpl implements CaisseService {
     }
 
     @Override
-    public ResponseDTO<FactureDTO> creerFacture(FactureRequestDTO demande) {
-        try {
-            // Le médecin consulte seulement la facturation (PV-07) : seule la secrétaire facture
-            Session.getInstance().exiger(Droit.GERER_FINANCES);
-
-            if (demande == null || demande.getPatientId() == null) {
-                return ResponseDTO.echec("Choisissez un patient.");
-            }
-            Patient patient = patientRepository.findById(demande.getPatientId());
-            if (patient == null) {
-                return ResponseDTO.echec("Patient introuvable.");
-            }
-            if (patient.isArchive()) {
-                return ResponseDTO.echec("Ce patient est archivé : impossible de lui créer une facture.");
-            }
-            if (demande.getLignes() == null || demande.getLignes().isEmpty()) {
-                return ResponseDTO.echec("Ajoutez au moins une ligne à la facture.");
-            }
-
-            List<LigneFactureDTO> lignes = new ArrayList<>();
-            BigDecimal total = BigDecimal.ZERO;
-            for (LigneFactureDTO ligne : demande.getLignes()) {
-                String designation = ligne.getDesignation() == null ? "" : ligne.getDesignation().trim();
-                if (designation.isEmpty()) {
-                    return ResponseDTO.echec("Chaque ligne doit avoir une désignation.");
-                }
-                if (designation.length() > 200) {
-                    return ResponseDTO.echec("Désignation trop longue (200 caractères maximum).");
-                }
-                if (ligne.getQuantite() < 1) {
-                    return ResponseDTO.echec("La quantité doit être au moins 1 (" + designation + ").");
-                }
-                BigDecimal prix = ligne.getPrixUnitaire();
-                if (prix == null || prix.signum() < 0) {
-                    return ResponseDTO.echec("Le prix doit être positif (" + designation + ").");
-                }
-                if (prix.stripTrailingZeros().scale() > 2) {
-                    return ResponseDTO.echec("Le prix a au plus 2 décimales (" + designation + ").");
-                }
-                prix = prix.setScale(2, RoundingMode.UNNECESSARY);
-                lignes.add(new LigneFactureDTO(designation, ligne.getQuantite(), prix));
-                total = total.add(prix.multiply(BigDecimal.valueOf(ligne.getQuantite())));
-            }
-            if (total.signum() <= 0) {
-                return ResponseDTO.echec("Le total de la facture doit être supérieur à 0.");
-            }
-
-            Long id = factureRepository.creerFacture(patient.getId(), LocalDate.now(), total, lignes);
-            FactureDTO facture = calculerReste(factureRepository.findFactureAvecPaiements(id));
-            return ResponseDTO.succes(facture, "Facture n° " + id + " créée : " + formaterMAD(total) + ".");
-        } catch (RuntimeException e) {
-            return ResponseDTO.echec(e.getMessage());
-        }
-    }
-
-    @Override
     public ResponseDTO<FactureDTO> encaisserPaiement(PaiementRequestDTO demande) {
         try {
             Session.getInstance().exiger(Droit.GERER_FINANCES);
@@ -183,6 +130,11 @@ public class CaisseServiceImpl implements CaisseService {
             if (PAYEE.equals(facture.getStatut()) || facture.getResteAPayer().signum() == 0) {
                 return ResponseDTO.echec("Cette facture est déjà réglée.");
             }
+            // La facturation fige la facture à la validation : on n'encaisse qu'une facture validée
+            if (!VALIDEE.equals(facture.getStatut())) {
+                return ResponseDTO.echec("Cette facture n'est pas encore validée : "
+                        + "validez-la d'abord dans l'écran Facturation.");
+            }
             if (montant.compareTo(facture.getResteAPayer()) > 0) {
                 return ResponseDTO.echec("Le montant dépasse le reste à payer ("
                         + formaterMAD(facture.getResteAPayer()) + ").");
@@ -197,34 +149,6 @@ public class CaisseServiceImpl implements CaisseService {
                     ? "Facture soldée."
                     : "Reste à payer : " + formaterMAD(apres.getResteAPayer()) + ".");
             return ResponseDTO.succes(apres, message);
-        } catch (RuntimeException e) {
-            return ResponseDTO.echec(e.getMessage());
-        }
-    }
-
-    @Override
-    public ResponseDTO<FactureDTO> annulerFacture(Long factureId) {
-        try {
-            Session.getInstance().exiger(Droit.GERER_FINANCES);
-
-            if (factureId == null) {
-                return ResponseDTO.echec("Choisissez une facture.");
-            }
-            FactureDTO facture = factureRepository.findFactureAvecPaiements(factureId);
-            if (facture == null) {
-                return ResponseDTO.echec("Facture introuvable.");
-            }
-            if (ANNULEE.equals(facture.getStatut())) {
-                return ResponseDTO.echec("Cette facture est déjà annulée.");
-            }
-            BigDecimal paye = facture.getMontantPaye() == null ? BigDecimal.ZERO : facture.getMontantPaye();
-            if (paye.signum() > 0) {
-                return ResponseDTO.echec("Impossible d'annuler une facture qui a déjà des paiements.");
-            }
-
-            factureRepository.updateStatut(factureId, ANNULEE);
-            facture.setStatut(ANNULEE);
-            return ResponseDTO.succes(calculerReste(facture), "Facture n° " + factureId + " annulée.");
         } catch (RuntimeException e) {
             return ResponseDTO.echec(e.getMessage());
         }

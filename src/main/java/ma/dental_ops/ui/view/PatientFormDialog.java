@@ -10,15 +10,19 @@ import java.util.List;
 
 /**
  * Formulaire patient, utilisé pour la création (avec choix du médecin référent
- * du dossier médical) et pour la modification.
+ * du dossier médical) et pour la modification. Aux couleurs de la charte (chap. 3.2).
  */
 public class PatientFormDialog extends JDialog {
+    private static final int LARGEUR_LIBELLE = 140;
 
-    private final JTextField nom = new JTextField(22);
-    private final JTextField prenom = new JTextField(22);
-    private final JTextField telephone = new JTextField(22);
-    private final JTextField email = new JTextField(22);
-    private final JComboBox<MedecinItem> medecin = new JComboBox<>();
+    private final JTextField nom = Charte.champ(new JTextField(24));
+    private final JTextField prenom = Charte.champ(new JTextField(24));
+    private final JTextField telephone = Charte.champ(new JTextField(24));
+    private final JTextField email = Charte.champ(new JTextField(24));
+    private final JComboBox<MedecinItem> medecin = Charte.champ(new JComboBox<>());
+    private final JLabel erreurNom = Charte.zoneErreur();
+    private final JLabel erreurPrenom = Charte.zoneErreur();
+    private final JLabel erreurMedecin = Charte.zoneErreur();
     private final Long patientId;
     private boolean valide;
 
@@ -48,54 +52,84 @@ public class PatientFormDialog extends JDialog {
     }
 
     private void construire(boolean creation) {
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(15, 15, 5, 15));
-        GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(4, 4, 4, 4);
-        c.anchor = GridBagConstraints.WEST;
-        int ligne = 0;
-        ligne = ajouter(form, c, ligne, "Nom * :", nom);
-        ligne = ajouter(form, c, ligne, "Prénom * :", prenom);
-        ligne = ajouter(form, c, ligne, "Téléphone :", telephone);
-        ligne = ajouter(form, c, ligne, "Email :", email);
-        if (creation) {
-            ajouter(form, c, ligne, "Médecin référent * :", medecin);
-        }
+        JPanel zone = Charte.zoneTravail();
+        zone.add(Charte.enTete(
+                creation ? "Nouveau patient" : "Modifier le patient",
+                creation ? "Le dossier médical est créé en même temps que le patient."
+                         : "Patient n° " + patientId + " · les champs marqués * sont obligatoires."),
+                BorderLayout.NORTH);
 
-        JButton enregistrer = new JButton(creation ? "Créer le patient et son dossier" : "Enregistrer");
-        JButton annuler = new JButton("Annuler");
+        JPanel form = Charte.carte(new GridBagLayout());
+        GridBagConstraints c = new GridBagConstraints();
+        c.anchor = GridBagConstraints.WEST;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        int ligne = 0;
+        ligne = ajouter(form, c, ligne, "Nom *", nom, erreurNom);
+        ligne = ajouter(form, c, ligne, "Prénom *", prenom, erreurPrenom);
+        ligne = ajouter(form, c, ligne, "Téléphone", telephone, null);
+        ligne = ajouter(form, c, ligne, "E-mail", email, null);
+        if (creation) {
+            ajouter(form, c, ligne, "Médecin référent *", medecin, erreurMedecin);
+        }
+        zone.add(form, BorderLayout.CENTER);
+
+        JButton enregistrer = Charte.boutonPrincipal(creation ? "Créer le patient et son dossier" : "Enregistrer");
+        JButton annuler = Charte.boutonSecondaire("Annuler");
         enregistrer.addActionListener(e -> {
-            if (nom.getText().isBlank() || prenom.getText().isBlank()) {
-                JOptionPane.showMessageDialog(this, "Le nom et le prénom sont obligatoires.");
-                return;
+            if (verifier(creation)) {
+                valide = true;
+                dispose();
             }
-            if (creation && medecin.getSelectedItem() == null) {
-                JOptionPane.showMessageDialog(this, "Aucun médecin actif : impossible de créer le dossier médical.");
-                return;
-            }
-            valide = true;
-            dispose();
         });
         annuler.addActionListener(e -> dispose());
 
-        JPanel boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        boutons.setOpaque(false);
         boutons.add(annuler);
         boutons.add(enregistrer);
+        zone.add(boutons, BorderLayout.SOUTH);
         getRootPane().setDefaultButton(enregistrer);
 
-        add(form, BorderLayout.CENTER);
-        add(boutons, BorderLayout.SOUTH);
+        setContentPane(zone);
         pack();
+        setResizable(false);
         setLocationRelativeTo(getOwner());
     }
 
-    private static int ajouter(JPanel form, GridBagConstraints c, int ligne, String libelle, JComponent champ) {
+    /** Contrôles de saisie affichés près des champs (zone d'erreur de la charte). */
+    private boolean verifier(boolean creation) {
+        erreurNom.setText(nom.getText().isBlank() ? "Le nom est obligatoire." : " ");
+        erreurPrenom.setText(prenom.getText().isBlank() ? "Le prénom est obligatoire." : " ");
+        erreurMedecin.setText(creation && medecin.getSelectedItem() == null
+                ? "Aucun médecin actif : impossible de créer le dossier médical." : " ");
+        pack(); // la fenêtre s'agrandit si un message d'erreur est plus long que le champ
+        if (!erreurNom.getText().isBlank()) { nom.requestFocusInWindow(); return false; }
+        if (!erreurPrenom.getText().isBlank()) { prenom.requestFocusInWindow(); return false; }
+        return erreurMedecin.getText().isBlank();
+    }
+
+    private static int ajouter(JPanel form, GridBagConstraints c, int ligne, String libelle,
+                               JComponent champ, JLabel erreur) {
         c.gridx = 0;
         c.gridy = ligne;
-        form.add(new JLabel(libelle), c);
+        c.weightx = 0;
+        c.insets = new Insets(4, 0, 0, 16);
+        JLabel l = Charte.libelle(libelle);
+        // Colonne des libellés à largeur fixe : jamais tronquée
+        Dimension taille = new Dimension(Math.max(LARGEUR_LIBELLE, l.getPreferredSize().width),
+                l.getPreferredSize().height);
+        l.setPreferredSize(taille);
+        l.setMinimumSize(taille);
+        form.add(l, c);
         c.gridx = 1;
+        c.weightx = 1;
+        c.insets = new Insets(4, 0, 0, 0);
         form.add(champ, c);
-        return ligne + 1;
+        // Même espacement pour toutes les lignes : une zone d'erreur (vide) sous chaque champ
+        c.gridy = ligne + 1;
+        c.insets = new Insets(2, 2, 2, 0);
+        form.add(erreur != null ? erreur : Charte.zoneErreur(), c);
+        return ligne + 2;
     }
 
     /** Vrai si l'utilisateur a cliqué sur Enregistrer. */

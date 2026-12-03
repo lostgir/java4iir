@@ -2,7 +2,6 @@ package ma.dental_ops.ui.controller;
 
 import ma.dental_ops.dto.CaisseJourDTO;
 import ma.dental_ops.dto.FactureDTO;
-import ma.dental_ops.dto.FactureRequestDTO;
 import ma.dental_ops.dto.PageResult;
 import ma.dental_ops.dto.PaiementRequestDTO;
 import ma.dental_ops.dto.PatientSecretariatDTO;
@@ -34,16 +33,8 @@ public class CaisseController {
         return service.getSituationFinanciere(patientId);
     }
 
-    public ResponseDTO<FactureDTO> creerFacture(FactureRequestDTO demande) {
-        return service.creerFacture(demande);
-    }
-
     public ResponseDTO<FactureDTO> encaisser(PaiementRequestDTO demande) {
         return service.encaisserPaiement(demande);
-    }
-
-    public ResponseDTO<FactureDTO> annulerFacture(Long factureId) {
-        return service.annulerFacture(factureId);
     }
 
     public ResponseDTO<CaisseJourDTO> caisseDuJour(LocalDate date) {

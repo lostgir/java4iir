@@ -2,7 +2,6 @@ package ma.dental_ops.repository.jdbcMySql;
 
 import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.dto.FactureDTO;
-import ma.dental_ops.dto.LigneFactureDTO;
 import ma.dental_ops.dto.PaiementDTO;
 import ma.dental_ops.repository.api.FactureRepository;
 
@@ -12,20 +11,21 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Caisse : factures (créées par la facturation) avec leurs paiements, et encaissement. */
 public class FactureRepositoryImpl implements FactureRepository {
 
     private static final String SELECT_FACTURE = """
-            SELECT f.id_facture, f.patient_id, f.date_facture, f.montant_total, f.statut,
+            SELECT f.id_facture, f.numero, f.patient_id, f.date_facture, f.montant_total, f.statut,
                    COALESCE(SUM(p.montant), 0) AS montant_paye
             FROM facture f
             LEFT JOIN paiement p ON p.facture_id = f.id_facture AND p.statut = 'PAYE'
             """;
-    private static final String GROUP_BY = " GROUP BY f.id_facture, f.patient_id, f.date_facture, f.montant_total, f.statut ";
+    private static final String GROUP_BY =
+            " GROUP BY f.id_facture, f.numero, f.patient_id, f.date_facture, f.montant_total, f.statut ";
 
     private final JdbcConnectionFactory connectionFactory;
 
@@ -76,49 +76,6 @@ public class FactureRepositoryImpl implements FactureRepository {
     }
 
     @Override
-    public Long creerFacture(Long patientId, LocalDate dateFacture, BigDecimal montantTotal,
-                             List<LigneFactureDTO> lignes) {
-        String sqlFacture = "INSERT INTO facture (patient_id, date_facture, montant_total, statut) VALUES (?, ?, ?, 'EN_ATTENTE')";
-        String sqlLigne = "INSERT INTO detail_facture (facture_id, designation, quantite, prix_unitaire) VALUES (?, ?, ?, ?)";
-
-        try (Connection cn = connectionFactory.createConnection()) {
-            cn.setAutoCommit(false);
-            try {
-                long factureId;
-                try (PreparedStatement ps = cn.prepareStatement(sqlFacture, Statement.RETURN_GENERATED_KEYS)) {
-                    ps.setLong(1, patientId);
-                    ps.setDate(2, Date.valueOf(dateFacture));
-                    ps.setBigDecimal(3, montantTotal);
-                    ps.executeUpdate();
-                    try (ResultSet keys = ps.getGeneratedKeys()) {
-                        if (!keys.next()) {
-                            throw new SQLException("Identifiant de facture non généré");
-                        }
-                        factureId = keys.getLong(1);
-                    }
-                }
-                try (PreparedStatement ps = cn.prepareStatement(sqlLigne)) {
-                    for (LigneFactureDTO ligne : lignes) {
-                        ps.setLong(1, factureId);
-                        ps.setString(2, ligne.getDesignation());
-                        ps.setInt(3, ligne.getQuantite());
-                        ps.setBigDecimal(4, ligne.getPrixUnitaire());
-                        ps.addBatch();
-                    }
-                    ps.executeBatch();
-                }
-                cn.commit();
-                return factureId;
-            } catch (SQLException | RuntimeException e) {
-                cn.rollback();
-                throw e;
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erreur lors de la création de la facture", e);
-        }
-    }
-
-    @Override
     public void enregistrerPaiement(Long factureId, BigDecimal montant, LocalDate datePaiement, String modePaiement) {
         String sqlVerrou = "SELECT montant_total, statut FROM facture WHERE id_facture = ? FOR UPDATE";
         String sqlPaye = "SELECT COALESCE(SUM(montant), 0) FROM paiement WHERE facture_id = ? AND statut = 'PAYE'";
@@ -128,7 +85,8 @@ public class FactureRepositoryImpl implements FactureRepository {
         try (Connection cn = connectionFactory.createConnection()) {
             cn.setAutoCommit(false);
             try {
-                // Verrou sur la facture : deux encaissements simultanés ne peuvent pas dépasser le total
+                // Verrou sur la facture (le même que la facturation) : un encaissement et une
+                // annulation, ou deux encaissements, ne peuvent pas se croiser.
                 BigDecimal total;
                 try (PreparedStatement ps = cn.prepareStatement(sqlVerrou)) {
                     ps.setLong(1, factureId);
@@ -136,8 +94,8 @@ public class FactureRepositoryImpl implements FactureRepository {
                         if (!rs.next()) {
                             throw new IllegalStateException("Facture introuvable.");
                         }
-                        if (!"EN_ATTENTE".equals(rs.getString("statut"))) {
-                            throw new IllegalStateException("Cette facture n'accepte plus de paiement.");
+                        if (!"VALIDEE".equals(rs.getString("statut"))) {
+                            throw new IllegalStateException("Seule une facture validée peut être encaissée.");
                         }
                         total = rs.getBigDecimal("montant_total");
                     }
@@ -179,24 +137,9 @@ public class FactureRepositoryImpl implements FactureRepository {
     }
 
     @Override
-    public void updateStatut(Long factureId, String statut) {
-        String sql = "UPDATE facture SET statut = ? WHERE id_facture = ?";
-        try (Connection cn = connectionFactory.createConnection();
-             PreparedStatement ps = cn.prepareStatement(sql)) {
-            ps.setString(1, statut);
-            ps.setLong(2, factureId);
-            if (ps.executeUpdate() != 1) {
-                throw new IllegalStateException("Facture introuvable.");
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Erreur lors de la mise à jour de la facture", e);
-        }
-    }
-
-    @Override
     public List<PaiementDTO> findPaiementsDuJour(LocalDate date) {
         String sql = """
-            SELECT p.id_paiement, p.facture_id, p.montant, p.date_paiement, p.mode_paiement,
+            SELECT p.id_paiement, p.facture_id, f.numero, p.montant, p.date_paiement, p.mode_paiement,
                    pa.id_patient, pa.nom, pa.prenom
             FROM paiement p
             JOIN facture f ON f.id_facture = p.facture_id
@@ -215,6 +158,7 @@ public class FactureRepositoryImpl implements FactureRepository {
                     paiements.add(PaiementDTO.builder()
                             .id(rs.getLong("id_paiement"))
                             .factureId(rs.getLong("facture_id"))
+                            .numeroFacture(rs.getString("numero"))
                             .patientId(rs.getLong("id_patient"))
                             .patient(rs.getString("prenom") + " " + rs.getString("nom"))
                             .datePaiement(rs.getDate("date_paiement").toLocalDate())
@@ -233,6 +177,7 @@ public class FactureRepositoryImpl implements FactureRepository {
     private static FactureDTO mapFacture(ResultSet rs) throws SQLException {
         return FactureDTO.builder()
                 .id(rs.getLong("id_facture"))
+                .numero(rs.getString("numero"))
                 .patientId(rs.getLong("patient_id"))
                 .dateFacture(rs.getDate("date_facture").toLocalDate())
                 .montantTotal(rs.getBigDecimal("montant_total"))

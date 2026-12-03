@@ -26,8 +26,6 @@ CREATE TABLE IF NOT EXISTS utilisateur (
     telephone VARCHAR(20),
     mot_de_passe VARCHAR(255) NOT NULL,
     statut_utilisateur ENUM(
-                               'ADMINISTRATEUR',
-                               'REGULATEUR',
                                'SECRETAIRE',
                                'MEDECIN'
                            ) NOT NULL
@@ -125,6 +123,7 @@ CREATE TABLE IF NOT EXISTS consultation (
                                             rendez_vous_id BIGINT NOT NULL UNIQUE,
                                             date_consultation DATE NOT NULL,
                                             observations TEXT,
+                                            statut ENUM('EN_COURS', 'VALIDEE') NOT NULL DEFAULT 'EN_COURS',
                                             CONSTRAINT fk_consultation_rdv
                                             FOREIGN KEY (rendez_vous_id)
     REFERENCES rendez_vous(id_rendez_vous),
@@ -241,8 +240,13 @@ CREATE TABLE IF NOT EXISTS facture (
                                        consultation_id BIGINT,
                                        date_facture DATE NOT NULL,
                                        montant_total DECIMAL(10,2) NOT NULL,
-    statut ENUM('EN_ATTENTE','PAYEE','ANNULEE')
+                                       numero VARCHAR(14) NOT NULL UNIQUE,
+                                       patient_nom VARCHAR(255) NOT NULL,
+                                       motif_annulation VARCHAR(500),
+                                       date_validation DATETIME,
+    statut ENUM('EN_ATTENTE','VALIDEE','PAYEE','ANNULEE')
     NOT NULL DEFAULT 'EN_ATTENTE',
+    UNIQUE KEY uk_facture_consultation (consultation_id),
     CONSTRAINT fk_facture_patient
     FOREIGN KEY (patient_id)
     REFERENCES patient(id_patient),
@@ -260,8 +264,10 @@ CREATE TABLE IF NOT EXISTS detail_facture (
                                               id_detail BIGINT AUTO_INCREMENT PRIMARY KEY,
                                               facture_id BIGINT NOT NULL,
                                               designation VARCHAR(200) NOT NULL,
+                                              intervention_id BIGINT NULL,
     quantite INT NOT NULL DEFAULT 1,
     prix_unitaire DECIMAL(10,2) NOT NULL,
+    UNIQUE KEY uk_facture_intervention (facture_id, intervention_id),
     CONSTRAINT fk_detail_facture
     FOREIGN KEY (facture_id)
     REFERENCES facture(id_facture),
@@ -350,3 +356,17 @@ CREATE TABLE IF NOT EXISTS historique_action (
 -- =====================================================
 -- FIN DU SCHEMA : 20 TABLES
 -- =====================================================
+
+-- =====================================================
+-- 21. CABINET (US-18, CA-07 : parametres du cabinet, une seule ligne)
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS cabinet (
+    id_cabinet TINYINT PRIMARY KEY DEFAULT 1,
+    nom VARCHAR(150) NOT NULL,
+    adresse VARCHAR(255),
+    telephone VARCHAR(20),
+    email VARCHAR(150),
+    logo_chemin VARCHAR(255),
+    CONSTRAINT chk_cabinet_unique CHECK (id_cabinet = 1)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

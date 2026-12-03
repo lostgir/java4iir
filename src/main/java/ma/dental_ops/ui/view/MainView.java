@@ -6,7 +6,8 @@ import ma.dental_ops.common.security.Session;
 import ma.dental_ops.config.ApplicationContext;
 import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ChargeService;
-import ma.dental_ops.service.api.DashboardService;
+import ma.dental_ops.service.api.ConsultationService;
+import ma.dental_ops.service.api.FacturationService;
 import ma.dental_ops.service.api.FileAttenteService;
 import ma.dental_ops.service.api.PatientService;
 import ma.dental_ops.service.api.RendezVousService;
@@ -14,6 +15,8 @@ import ma.dental_ops.service.api.UtilisateurService;
 import ma.dental_ops.ui.controller.CaisseController;
 import ma.dental_ops.ui.controller.ChargeController;
 import ma.dental_ops.ui.controller.DashboardController;
+import ma.dental_ops.ui.controller.GestionComptesController;
+import ma.dental_ops.ui.view.comptes.ComptesView;
 import ma.dental_ops.ui.controller.PatientController;
 import ma.dental_ops.ui.controller.RendezVousController;
 import ma.dental_ops.ui.controller.UtilisateurController;
@@ -40,7 +43,7 @@ public class MainView extends JFrame {
         this.onLogout = onLogout;
         this.context = ApplicationContext.getInstance();
         setTitle("DentalSoft - Menu principal");
-        setSize(600, 700);
+        setSize(600, 780);
         setDefaultCloseOperation(onLogout != null ? JFrame.DISPOSE_ON_CLOSE : JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -69,12 +72,15 @@ public class MainView extends JFrame {
         Session session = Session.getInstance();
         boolean dashboard = session.peut(Droit.CONSULTER_TABLEAU_BORD);
         boolean charges = session.peut(Droit.GERER_CHARGES);
+        boolean consultations = session.peut(Droit.GERER_CONSULTATIONS);
+        boolean finances = session.peut(Droit.CONSULTER_FINANCES);
         boolean fileAttente = session.peut(Droit.GERER_AGENDA);
         boolean patients = session.peut(Droit.GERER_PATIENTS);
         boolean profil = utilisateurConnecte != null && session.peut(Droit.GERER_PROFIL);
         boolean rendezVous = session.peut(Droit.GERER_AGENDA);
         boolean caisse = session.peut(Droit.CONSULTER_FINANCES);
-        int nombreBoutons = Math.max(1, (dashboard ? 1 : 0) + (charges ? 1 : 0) + (fileAttente ? 1 : 0)
+        int nombreBoutons = Math.max(1, (dashboard ? 1 : 0) + (finances ? 1 : 0) + (consultations ? 1 : 0)
+                + (charges ? 1 : 0) + (fileAttente ? 1 : 0)
                 + (patients ? 1 : 0) + (rendezVous ? 1 : 0) + (caisse ? 1 : 0) + (profil ? 1 : 0)
                 + (onLogout != null ? 1 : 0));
         JPanel boutons = new JPanel(new GridLayout(nombreBoutons, 1, 15, 15));
@@ -85,6 +91,20 @@ public class MainView extends JFrame {
             styliserBouton(btnDashboard);
             btnDashboard.addActionListener(e -> ouvrirDashboard());
             boutons.add(btnDashboard);
+        }
+        if (finances) {
+            JButton bouton = new JButton("Facturation");
+            styliserBouton(bouton);
+            bouton.addActionListener(e -> new FactureView(
+                    context.getBean(FacturationService.class)).setVisible(true));
+            boutons.add(bouton);
+        }
+        if (consultations) {
+            JButton bouton = new JButton("Consultations médicales");
+            styliserBouton(bouton);
+            bouton.addActionListener(e -> new ConsultationView(
+                    context.getBean(ConsultationService.class)).setVisible(true));
+            boutons.add(bouton);
         }
         if (charges) {
             JButton btnCharges = new JButton("Gestion des charges");
@@ -119,7 +139,8 @@ public class MainView extends JFrame {
             JButton btnCaisse = new JButton("Caisse");
             styliserBouton(btnCaisse);
             btnCaisse.addActionListener(e -> new CaisseView(new CaisseController(
-                    context.getBean(CaisseService.class), context.getBean(PatientService.class)))
+                    context.getBean(CaisseService.class), context.getBean(PatientService.class)),
+                    () -> new FactureView(context.getBean(FacturationService.class)).setVisible(true))
                     .setVisible(true));
             boutons.add(btnCaisse);
         }
@@ -127,7 +148,7 @@ public class MainView extends JFrame {
             JButton btnProfil = new JButton("Mon profil");
             styliserBouton(btnProfil);
             btnProfil.addActionListener(e -> new MonProfilView(this, this.utilisateurConnecte,
-                    new UtilisateurController(context.getBean(UtilisateurService.class)), p -> this.utilisateurConnecte = p).setVisible(true));
+                    context.getBean(UtilisateurController.class), p -> this.utilisateurConnecte = p).setVisible(true));
             boutons.add(btnProfil);
         }
         if (onLogout != null) {
@@ -167,7 +188,7 @@ public class MainView extends JFrame {
     }
 
     private void ouvrirDashboard() {
-        DashboardController controller = new DashboardController(context.getBean(DashboardService.class));
+        DashboardController controller = context.getBean(DashboardController.class);
         DashboardView view = new DashboardView(controller, this::creerFileAttente);
         view.setVisible(true);
     }
