@@ -2,6 +2,8 @@ package ma.dental_ops.config;
 
 import ma.dental_ops.repository.api.CabinetRepository;
 import ma.dental_ops.repository.api.ChargeRepository;
+import ma.dental_ops.repository.api.FactureDAO;
+import ma.dental_ops.service.api.FacturationService;
 import ma.dental_ops.repository.api.ConsultationRepository;
 import ma.dental_ops.repository.api.DossierMedicalRepository;
 import ma.dental_ops.repository.api.FileAttenteRepository;
@@ -97,6 +99,11 @@ public final class ApplicationContext {
         register(RendezVousRepository.class, rendezVousRepository);
         register(ConsultationRepository.class, consultationRepository);
         register(ChargeRepository.class, chargeRepository);
+        FactureDAO factureDAO = create("repository.facture", FactureDAO.class,
+                new Class<?>[]{});
+        register(FactureDAO.class, factureDAO);
+        register(FacturationService.class, create("service.facturation", FacturationService.class,
+                new Class<?>[]{FactureDAO.class, JdbcConnectionFactory.class}, factureDAO, connectionFactory));
 
         PasswordEncoder passwordEncoder = create(
                 "service.passwordEncoder", PasswordEncoder.class, new Class<?>[]{});

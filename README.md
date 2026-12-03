@@ -107,6 +107,32 @@ java -Ddentalsoft.config=C:\chemin\application.properties -jar DentalSoft.jar
 ```
 
 ## Depannage
+### Consultations médicales (US-08)
+
+Sur une base existante, exécuter une seule fois la migration
+`database/migrations/V5__consultation_statut.sql` dans la base de l'application.
+Les nouvelles installations utilisent directement le schéma actualisé.
+Les consultations antérieures reçoivent le statut `EN_COURS`.
+
+Ajouter cette ligne à votre `application.properties` local après la mise à jour.
+
+```properties
+service.consultation=ma.dental_ops.service.implementation.ConsultationServiceImpl
+```
+
+Se connecter comme médecin, ouvrir **Consultations médicales**, saisir un numéro
+de dossier et charger son historique. Pour créer une consultation, saisir aussi
+un numéro de RDV appartenant au patient de ce dossier. Sélectionner la consultation,
+saisir puis enregistrer l'observation. Le bouton **Clôturer (VALIDEE)** rend
+la consultation définitivement non modifiable. Le menu et les opérations
+cliniques sont réservés au médecin.
+
+Les tests JDBC `ConsultationRepositoryIT` exigent une base jetable nommée
+`consultation_us08_test` et recréent uniquement leurs trois tables de test.
+Pour les lancer, placer un `application.properties` dédié en premier dans le
+classpath, suivi de `target/test-classes`, `target/classes`, JUnit et du pilote
+MySQL, puis exécuter `junit.textui.TestRunner ma.dental_ops.ConsultationRepositoryIT`.
+
 
 - **"Impossible de se connecter a la base de donnees"** : verifiez que le conteneur `mysql` tourne
   (`docker compose ps`) et qu'aucun autre service n'occupe deja le port `3307`.

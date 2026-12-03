@@ -244,4 +244,4 @@ SELECT * FROM dossier_medical;
 SELECT * FROM acte;
 SELECT * FROM medicament;
 SELECT * FROM rendez_vous;
-SELECT * FROM facture;
+SELECT * FROM facture;
