@@ -5,10 +5,10 @@
 -- Encodage : utf8mb4
 -- =====================================================
 
-CREATE DATABASE IF NOT EXISTS dental_ops_test
+CREATE DATABASE IF NOT EXISTS dental_ops_db
 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-USE dental_ops_test;
+USE dental_ops_db;
 
 
 

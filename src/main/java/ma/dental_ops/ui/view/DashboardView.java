@@ -1,6 +1,9 @@
+
 package ma.dental_ops.ui.view;
 
 import ma.dental_ops.ui.controller.DashboardController;
+import ma.dental_ops.ui.controller.ChargeController;
+import ma.dental_ops.service.implementation.ChargeServiceImpl;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -42,30 +45,49 @@ public class DashboardView extends JFrame {
         actualiserStatistiques();
     }
 
+    // Actualiser les statistiques des 30 derniers jours
+    private void actualiserStatistiques() {
+
+        LocalDate aujourdHui = LocalDate.now();
+        LocalDate dateDebut = aujourdHui.minusDays(30);
+
+        txtDateDebut.setText(dateDebut.toString());
+        txtDateFin.setText(aujourdHui.toString());
+
+        afficherStatistiques(dateDebut, aujourdHui);
+    }
+
+    // Initialiser l'interface
     private void initialiserInterface() {
 
         JPanel principal = new JPanel(new BorderLayout());
-        principal.setBackground(new Color(242, 245, 249));
+        principal.setBackground(fond);
 
-        // BARRE LATERALE
+        // SIDEBAR
         JPanel menu = creerMenuLateral();
         principal.add(menu, BorderLayout.WEST);
 
         // ZONE PRINCIPALE
         JPanel contenu = new JPanel(new BorderLayout(20, 20));
-        contenu.setBackground(new Color(242, 245, 249));
-        contenu.setBorder(BorderFactory.createEmptyBorder(25, 30, 25, 30));
+        contenu.setBackground(fond);
+        contenu.setBorder(
+                BorderFactory.createEmptyBorder(25, 30, 25, 30)
+        );
 
         // EN-TETE
         JPanel entete = new JPanel(new BorderLayout());
         entete.setBackground(Color.WHITE);
-        entete.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
+        entete.setBorder(
+                BorderFactory.createEmptyBorder(18, 20, 18, 20)
+        );
 
         JLabel titre = new JLabel("Tableau de bord");
         titre.setFont(new Font("Arial", Font.BOLD, 25));
-        titre.setForeground(new Color(7, 23, 57));
+        titre.setForeground(bleuFonce);
 
-        JLabel description = new JLabel("Vue générale de l'activité du cabinet");
+        JLabel description =
+                new JLabel("Vue générale de l'activité du cabinet");
+
         description.setFont(new Font("Arial", Font.PLAIN, 13));
         description.setForeground(Color.GRAY);
 
@@ -76,8 +98,11 @@ public class DashboardView extends JFrame {
 
         entete.add(textes, BorderLayout.WEST);
 
-// PROFIL UTILISATEUR
-        JPanel profil = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
+        // PROFIL UTILISATEUR
+        JPanel profil = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT, 10, 5)
+        );
+
         profil.setBackground(Color.WHITE);
 
         JLabel avatar = new JLabel("AD");
@@ -108,48 +133,72 @@ public class DashboardView extends JFrame {
 
         contenu.add(entete, BorderLayout.NORTH);
 
-        // ZONE DES STATISTIQUES
-        JPanel statistiques = new JPanel(new GridLayout(2, 2, 20, 20));
-        statistiques.setBackground(new Color(242, 245, 249));
+        // CARTES DES STATISTIQUES
+        JPanel statistiques = new JPanel(
+                new GridLayout(2, 2, 20, 20)
+        );
+
+        statistiques.setBackground(fond);
 
         statistiques.add(creerCarte(
                 "RENDEZ-VOUS AUJOURD'HUI",
-                lblRendezVousJour, "RDV", vert));
+                lblRendezVousJour,
+                "RDV",
+                vert
+        ));
 
         statistiques.add(creerCarte(
                 "RENDEZ-VOUS SUR LA PÉRIODE",
-                lblRendezVous, "CAL", bleu));
+                lblRendezVous,
+                "CAL",
+                bleu
+        ));
 
         statistiques.add(creerCarte(
                 "PATIENTS REÇUS",
-                lblPatientsRecus, "PAT", orange));
+                lblPatientsRecus,
+                "PAT",
+                orange
+        ));
 
         statistiques.add(creerCarte(
                 "CONSULTATIONS",
-                lblConsultations, "CONS", violet));
+                lblConsultations,
+                "CONS",
+                violet
+        ));
 
         contenu.add(statistiques, BorderLayout.CENTER);
 
         // FILTRE ET ACTUALISATION
-        JPanel bas = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 10));
+        JPanel bas = new JPanel(
+                new FlowLayout(FlowLayout.LEFT, 12, 10)
+        );
+
         bas.setBackground(Color.WHITE);
-        bas.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        bas.setBorder(
+                BorderFactory.createEmptyBorder(10, 10, 10, 10)
+        );
 
         bas.add(new JLabel("Date début :"));
+
         styliserChampDate(txtDateDebut);
         bas.add(txtDateDebut);
 
         bas.add(new JLabel("Date fin :"));
+
         styliserChampDate(txtDateFin);
         bas.add(txtDateFin);
 
         JButton btnFiltrer = new JButton("Filtrer");
         styliserBouton(btnFiltrer, bleu);
+
         btnFiltrer.addActionListener(e -> filtrerStatistiques());
         bas.add(btnFiltrer);
 
         JButton btnActualiser = new JButton("Actualiser");
         styliserBouton(btnActualiser, vert);
+
         btnActualiser.addActionListener(e -> actualiserStatistiques());
         bas.add(btnActualiser);
 
@@ -160,6 +209,7 @@ public class DashboardView extends JFrame {
         add(principal);
     }
 
+    // Création d'une carte statistique
     private JPanel creerCarte(
             String titre,
             JLabel valeur,
@@ -169,10 +219,15 @@ public class DashboardView extends JFrame {
 
         JPanel carte = new JPanel(new BorderLayout(10, 15));
         carte.setBackground(Color.WHITE);
-        carte.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 5, 0, 0, couleur),
-                new EmptyBorder(20, 20, 20, 20)
-        ));
+
+        carte.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(
+                                0, 5, 0, 0, couleur
+                        ),
+                        new EmptyBorder(20, 20, 20, 20)
+                )
+        );
 
         JLabel lblSymbole = new JLabel(symbole);
         lblSymbole.setFont(new Font("Arial", Font.BOLD, 16));
@@ -184,6 +239,7 @@ public class DashboardView extends JFrame {
 
         JPanel haut = new JPanel(new BorderLayout());
         haut.setBackground(Color.WHITE);
+
         haut.add(lblSymbole, BorderLayout.WEST);
         haut.add(lblTitre, BorderLayout.SOUTH);
 
@@ -191,12 +247,15 @@ public class DashboardView extends JFrame {
         valeur.setForeground(couleur);
         valeur.setHorizontalAlignment(SwingConstants.LEFT);
 
-        JLabel lblDescription = new JLabel("Données issues de la base de données");
+        JLabel lblDescription =
+                new JLabel("Données issues de la base de données");
+
         lblDescription.setFont(new Font("Arial", Font.PLAIN, 11));
         lblDescription.setForeground(Color.GRAY);
 
         JPanel bas = new JPanel(new BorderLayout(5, 5));
         bas.setBackground(Color.WHITE);
+
         bas.add(valeur, BorderLayout.CENTER);
         bas.add(lblDescription, BorderLayout.SOUTH);
 
@@ -206,16 +265,25 @@ public class DashboardView extends JFrame {
         return carte;
     }
 
+    // Style des champs de date
     private void styliserChampDate(JTextField champ) {
+
         champ.setFont(new Font("Arial", Font.PLAIN, 13));
         champ.setPreferredSize(new Dimension(125, 35));
-        champ.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(210, 215, 225)),
-                new EmptyBorder(5, 8, 5, 8)
-        ));
+
+        champ.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(
+                                new Color(210, 215, 225)
+                        ),
+                        new EmptyBorder(5, 8, 5, 8)
+                )
+        );
     }
 
+    // Style des boutons
     private void styliserBouton(JButton bouton, Color couleur) {
+
         bouton.setFont(new Font("Arial", Font.BOLD, 13));
         bouton.setBackground(couleur);
         bouton.setForeground(Color.WHITE);
@@ -224,13 +292,11 @@ public class DashboardView extends JFrame {
         bouton.setCursor(new Cursor(Cursor.HAND_CURSOR));
     }
 
-    private void actualiserStatistiques() {
-        LocalDate aujourdHui = LocalDate.now();
-        afficherStatistiques(aujourdHui, aujourdHui);
-    }
-
+    // Filtrer les statistiques
     private void filtrerStatistiques() {
+
         try {
+
             LocalDate debut =
                     LocalDate.parse(txtDateDebut.getText().trim());
 
@@ -238,18 +304,21 @@ public class DashboardView extends JFrame {
                     LocalDate.parse(txtDateFin.getText().trim());
 
             if (debut.isAfter(fin)) {
+
                 JOptionPane.showMessageDialog(
                         this,
                         "La date de début doit être antérieure à la date de fin.",
                         "Erreur de date",
                         JOptionPane.WARNING_MESSAGE
                 );
+
                 return;
             }
 
             afficherStatistiques(debut, fin);
 
         } catch (Exception e) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Format invalide. Utilisez le format AAAA-MM-JJ.",
@@ -259,48 +328,60 @@ public class DashboardView extends JFrame {
         }
     }
 
+    // Charger les statistiques depuis le contrôleur
     private void afficherStatistiques(LocalDate debut, LocalDate fin) {
+
         try {
+
             lblRendezVousJour.setText(
-                    String.valueOf(controller.afficherNombreRendezVousDuJour())
+                    String.valueOf(
+                            controller.afficherNombreRendezVousDuJour()
+                    )
             );
 
             lblRendezVous.setText(
-                    String.valueOf(controller.afficherNombreRendezVous(debut, fin))
+                    String.valueOf(
+                            controller.afficherNombreRendezVous(debut, fin)
+                    )
             );
 
             lblPatientsRecus.setText(
-                    String.valueOf(controller.afficherNombrePatientsRecus(debut, fin))
+                    String.valueOf(
+                            controller.afficherNombrePatientsRecus(debut, fin)
+                    )
             );
 
             lblConsultations.setText(
-                    String.valueOf(controller.afficherNombreConsultations(debut, fin))
+                    String.valueOf(
+                            controller.afficherNombreConsultations(debut, fin)
+                    )
             );
 
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Erreur lors du chargement des statistiques : "
-                            + e.getMessage(),
-                    "Erreur",
-                    JOptionPane.ERROR_MESSAGE
-            );
+
+            afficherErreur(e);
         }
     }
+
+    // SIDEBAR
     private JPanel creerMenuLateral() {
 
         JPanel menu = new JPanel();
+
         menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
-        menu.setBackground(new Color(7, 23, 57));
+        menu.setBackground(bleuFonce);
         menu.setPreferredSize(new Dimension(210, 0));
-        menu.setBorder(BorderFactory.createEmptyBorder(25, 15, 20, 15));
+
+        menu.setBorder(
+                BorderFactory.createEmptyBorder(25, 15, 20, 15)
+        );
 
         JLabel logo = new JLabel("DentalSoft");
         logo.setFont(new Font("Arial", Font.BOLD, 23));
         logo.setForeground(Color.WHITE);
         logo.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel sousTitre = new JLabel("Gestion du cabinet dentaire");
+        JLabel sousTitre = new JLabel("Gestion du cabinet");
         sousTitre.setFont(new Font("Arial", Font.PLAIN, 10));
         sousTitre.setForeground(new Color(180, 205, 225));
         sousTitre.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -310,34 +391,66 @@ public class DashboardView extends JFrame {
         menu.add(sousTitre);
         menu.add(Box.createVerticalStrut(45));
 
-        menu.add(creerBoutonMenu("Tableau de bord"));
+        // TABLEAU DE BORD
+        JButton btnDashboard = creerBoutonMenu("Tableau de bord");
+
+        btnDashboard.addActionListener(e -> actualiserStatistiques());
+
+        menu.add(btnDashboard);
         menu.add(Box.createVerticalStrut(12));
 
-        menu.add(creerBoutonMenu("Patients"));
+        // PATIENTS
+        JButton btnPatients = creerBoutonMenu("Patients");
+
+        btnPatients.addActionListener(e -> ouvrirPatients());
+
+        menu.add(btnPatients);
         menu.add(Box.createVerticalStrut(12));
 
-        menu.add(creerBoutonMenu("Rendez-vous"));
+        // RENDEZ-VOUS
+        JButton btnRendezVous = creerBoutonMenu("Rendez-vous");
+
+        btnRendezVous.addActionListener(e -> ouvrirRendezVous());
+
+        menu.add(btnRendezVous);
         menu.add(Box.createVerticalStrut(12));
 
-        menu.add(creerBoutonMenu("Charges"));
+        // CHARGES
+        JButton btnCharges = creerBoutonMenu("Charges");
+
+        btnCharges.addActionListener(e -> ouvrirCharges());
+
+        menu.add(btnCharges);
         menu.add(Box.createVerticalStrut(12));
 
-        menu.add(creerBoutonMenu("Rapports"));
+        // RAPPORTS
+        JButton btnRapports = creerBoutonMenu("Rapports");
+
+        btnRapports.addActionListener(e -> ouvrirRapports());
+
+        menu.add(btnRapports);
 
         return menu;
     }
 
+    // Création des boutons de la sidebar
     private JButton creerBoutonMenu(String texte) {
 
         JButton bouton = new JButton(texte);
 
         bouton.setFont(new Font("Arial", Font.BOLD, 13));
         bouton.setForeground(Color.WHITE);
-        bouton.setBackground(new Color(7, 23, 57));
+        bouton.setBackground(bleuFonce);
+
         bouton.setHorizontalAlignment(SwingConstants.LEFT);
+
         bouton.setMaximumSize(new Dimension(190, 42));
         bouton.setPreferredSize(new Dimension(190, 42));
-        bouton.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 5));
+
+        bouton.setBorder(
+                BorderFactory.createEmptyBorder(10, 12, 10, 5)
+        );
+
         bouton.setFocusPainted(false);
         bouton.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
@@ -346,5 +459,85 @@ public class DashboardView extends JFrame {
         }
 
         return bouton;
+    }
+
+    // OUVRIR LA FENÊTRE PATIENTS
+    private void ouvrirPatients() {
+
+        try {
+
+            PatientView view = new PatientView();
+
+            view.setLocationRelativeTo(this);
+            view.setVisible(true);
+
+        } catch (Exception e) {
+
+            afficherErreur(e);
+        }
+    }
+
+    // OUVRIR LA FENÊTRE RENDEZ-VOUS
+    private void ouvrirRendezVous() {
+
+        try {
+
+            RendezVousView view = new RendezVousView();
+
+            view.setLocationRelativeTo(this);
+            view.setVisible(true);
+
+        } catch (Exception e) {
+
+            afficherErreur(e);
+        }
+    }
+
+    // OUVRIR LA FENÊTRE CHARGES
+    private void ouvrirCharges() {
+
+        try {
+
+            ChargeController chargeController =
+                    new ChargeController(new ChargeServiceImpl());
+
+            ChargeView view = new ChargeView(chargeController);
+
+            view.setLocationRelativeTo(this);
+            view.setVisible(true);
+
+        } catch (Exception e) {
+
+            afficherErreur(e);
+        }
+    }
+
+    // OUVRIR LA FENÊTRE RAPPORTS
+    private void ouvrirRapports() {
+
+        try {
+
+            RapportView view = new RapportView();
+
+            view.setLocationRelativeTo(this);
+            view.setVisible(true);
+
+        } catch (Exception e) {
+
+            afficherErreur(e);
+        }
+    }
+
+    // GESTION DES ERREURS
+    private void afficherErreur(Exception e) {
+
+        e.printStackTrace();
+
+        JOptionPane.showMessageDialog(
+                this,
+                "Impossible d'ouvrir cette fenêtre : " + e.getMessage(),
+                "Erreur",
+                JOptionPane.ERROR_MESSAGE
+        );
     }
 }
