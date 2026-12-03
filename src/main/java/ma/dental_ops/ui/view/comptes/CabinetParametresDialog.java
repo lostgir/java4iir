@@ -1,7 +1,10 @@
 package ma.dental_ops.ui.view.comptes;
 
+import ma.dental_ops.ui.view.charte.BoutonCharte;
+import ma.dental_ops.ui.view.charte.Charte;
+
 import ma.dental_ops.dto.cabinet.CabinetDto;
-import ma.dental_ops.service.implementation.CabinetServiceImpl;
+import ma.dental_ops.service.api.UtilisateurFormValidator;
 import ma.dental_ops.ui.controller.GestionComptesController;
 
 import javax.swing.BorderFactory;
@@ -19,26 +22,27 @@ import java.awt.Window;
 public class CabinetParametresDialog extends JDialog {
 
     private final ChampsFormulaire formulaire = new ChampsFormulaire();
-    private final JTextField nom = new JTextField(26);
-    private final JTextField adresse = new JTextField(26);
-    private final JTextField telephone = new JTextField(26);
-    private final JTextField email = new JTextField(26);
-    private final JTextField logo = new JTextField(20);
+    private final JTextField nom = Charte.champ(new JTextField(26));
+    private final JTextField adresse = Charte.champ(new JTextField(26));
+    private final JTextField telephone = Charte.champ(new JTextField(26));
+    private final JTextField email = Charte.champ(new JTextField(26));
+    private final JTextField logo = Charte.champ(new JTextField(20));
 
     public CabinetParametresDialog(Window parent, GestionComptesController controller) {
         super(parent, "Paramètres du cabinet", ModalityType.APPLICATION_MODAL);
 
-        JButton parcourir = new JButton("Parcourir…");
+        BoutonCharte parcourir = Charte.boutonSecondaire("Parcourir…", null);
         parcourir.addActionListener(e -> choisirLogo());
-        JPanel ligneLogo = new JPanel(new BorderLayout(6, 0));
+        JPanel ligneLogo = new JPanel(new BorderLayout(8, 0));
+        ligneLogo.setOpaque(false);
         ligneLogo.add(logo, BorderLayout.CENTER);
         ligneLogo.add(parcourir, BorderLayout.EAST);
 
-        formulaire.ajouter(CabinetServiceImpl.CHAMP_NOM, "Nom du cabinet *", nom);
-        formulaire.ajouter(CabinetServiceImpl.CHAMP_ADRESSE, "Adresse", adresse);
-        formulaire.ajouter(CabinetServiceImpl.CHAMP_TELEPHONE, "Téléphone", telephone);
-        formulaire.ajouter(CabinetServiceImpl.CHAMP_EMAIL, "E-mail", email);
-        formulaire.ajouter(CabinetServiceImpl.CHAMP_LOGO, "Logo", ligneLogo);
+        formulaire.ajouter(UtilisateurFormValidator.CHAMP_NOM, "Nom du cabinet *", nom);
+        formulaire.ajouter(UtilisateurFormValidator.CHAMP_ADRESSE, "Adresse", adresse);
+        formulaire.ajouterDemi(UtilisateurFormValidator.CHAMP_TELEPHONE, "Téléphone", telephone);
+        formulaire.ajouterDemi(UtilisateurFormValidator.CHAMP_EMAIL, "E-mail", email);
+        formulaire.ajouter(UtilisateurFormValidator.CHAMP_LOGO, "Logo", ligneLogo);
 
         try {
             CabinetDto actuel = controller.getParametresCabinet();
@@ -51,8 +55,8 @@ public class CabinetParametresDialog extends JDialog {
             formulaire.afficher(erreur);
         }
 
-        JButton enregistrer = new JButton("Enregistrer");
-        JButton fermer = new JButton("Fermer");
+        BoutonCharte enregistrer = Charte.boutonPrincipal("Enregistrer", null);
+        BoutonCharte fermer = Charte.boutonSecondaire("Fermer", null);
         enregistrer.addActionListener(e -> {
             try {
                 controller.enregistrerParametresCabinet(new CabinetDto(nom.getText(), adresse.getText(),
@@ -64,18 +68,8 @@ public class CabinetParametresDialog extends JDialog {
             }
         });
         fermer.addActionListener(e -> dispose());
-        getRootPane().setDefaultButton(enregistrer);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        actions.setBorder(BorderFactory.createEmptyBorder(0, 12, 12, 12));
-        actions.add(fermer);
-        actions.add(enregistrer);
-
-        setLayout(new BorderLayout());
-        add(formulaire, BorderLayout.CENTER);
-        add(actions, BorderLayout.SOUTH);
-        pack();
-        setLocationRelativeTo(parent);
+        ChampsFormulaire.habiller(this, "Paramètres du cabinet",
+                "Ces informations apparaissent sur les documents imprimés.", formulaire, fermer, enregistrer);
     }
 
     private void choisirLogo() {

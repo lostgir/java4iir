@@ -2,57 +2,67 @@ package ma.dental_ops.ui.view.comptes;
 
 import ma.dental_ops.common.security.AccesRefuseException;
 import ma.dental_ops.service.shared.exception.ValidationException;
+import ma.dental_ops.ui.view.charte.Charte;
 
-import javax.swing.BorderFactory;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
+import javax.swing.*;
+import java.awt.*;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Formulaire avec un message d'erreur sous chaque champ
- * (use case « Afficher les erreurs par champ »).
+ * Formulaire de la charte : libellé au-dessus du champ et message d'erreur
+ * sous chaque champ (use case « Afficher les erreurs par champ »).
  */
 class ChampsFormulaire extends JPanel {
 
-    static final Color ROUGE = new Color(185, 28, 28);
-
     private final Map<String, JLabel> erreurs = new LinkedHashMap<>();
     private final Map<String, JComponent> champs = new LinkedHashMap<>();
-    private final JLabel erreurGenerale = etiquetteErreur();
+    private final JLabel erreurGenerale = Charte.erreur();
     private int ligne;
+    private int colonne;
 
     ChampsFormulaire() {
         super(new GridBagLayout());
-        setBorder(BorderFactory.createEmptyBorder(16, 16, 8, 16));
+        setOpaque(false);
+        setBorder(BorderFactory.createEmptyBorder(4, 28, 4, 28));
         GridBagConstraints c = contraintes(0, 2);
         add(erreurGenerale, c);
         ligne++;
     }
 
+    /** Champ sur toute la largeur. */
     void ajouter(String cle, String libelle, JComponent champ) {
-        GridBagConstraints c = contraintes(0, 1);
-        c.weightx = 0;
-        add(new JLabel(libelle), c);
+        if (colonne == 1) {
+            ligne += 3;
+            colonne = 0;
+        }
+        placer(cle, libelle, champ, 0, 2);
+        ligne += 3;
+    }
 
-        c = contraintes(1, 1);
+    /** Deux champs côte à côte : appeler deux fois de suite. */
+    void ajouterDemi(String cle, String libelle, JComponent champ) {
+        placer(cle, libelle, champ, colonne, 1);
+        if (colonne == 0) {
+            colonne = 1;
+        } else {
+            colonne = 0;
+            ligne += 3;
+        }
+    }
+
+    private void placer(String cle, String libelle, JComponent champ, int x, int largeur) {
+        GridBagConstraints c = contraintes(x, largeur);
+        add(Charte.libelle(libelle), c);
+        c = contraintes(x, largeur);
+        c.gridy = ligne + 1;
+        c.insets = new Insets(6, 0, 0, x == 0 && largeur == 1 ? 16 : 0);
         add(champ, c);
-        ligne++;
-
-        JLabel erreur = etiquetteErreur();
-        c = contraintes(1, 1);
-        c.insets = new Insets(0, 4, 6, 4);
+        JLabel erreur = Charte.erreur();
+        c = contraintes(x, largeur);
+        c.gridy = ligne + 2;
+        c.insets = new Insets(3, 0, 8, 0);
         add(erreur, c);
-        ligne++;
-
         erreurs.put(cle, erreur);
         champs.put(cle, champ);
     }
@@ -89,10 +99,7 @@ class ChampsFormulaire extends JPanel {
         erreurGenerale.setText(message);
     }
 
-    /**
-     * Traduit une exception du service en messages pour l'utilisateur.
-     * @return true si l'erreur a été affichée dans le formulaire
-     */
+    /** Traduit une exception du service en messages pour l'utilisateur. */
     boolean afficher(RuntimeException erreur) {
         if (erreur instanceof ValidationException validation) {
             afficherErreurs(validation.getErreurs());
@@ -104,23 +111,55 @@ class ChampsFormulaire extends JPanel {
         return true;
     }
 
-    private GridBagConstraints contraintes(int colonne, int largeur) {
+    private GridBagConstraints contraintes(int x, int largeur) {
         GridBagConstraints c = new GridBagConstraints();
-        c.gridx = colonne;
+        c.gridx = x;
         c.gridy = ligne;
         c.gridwidth = largeur;
-        c.weightx = colonne == 0 ? 0 : 1;
+        c.weightx = 1;
         c.fill = GridBagConstraints.HORIZONTAL;
         c.anchor = GridBagConstraints.WEST;
-        c.insets = new Insets(4, 4, 0, 4);
+        c.insets = new Insets(0, 0, 0, x == 0 && largeur == 1 ? 16 : 0);
         return c;
     }
 
-    private static JLabel etiquetteErreur() {
-        JLabel label = new JLabel(" ");
-        label.setForeground(ROUGE);
-        label.setFont(label.getFont().deriveFont(Font.PLAIN, 12f));
-        return label;
+    /**
+     * Met en page une fenêtre de saisie de la charte : en-tête (titre et
+     * sous-titre), formulaire, puis boutons alignés à droite.
+     */
+    static void habiller(JDialog dialogue, String titre, String sousTitre, ChampsFormulaire formulaire,
+                         JButton secondaire, JButton principal) {
+        JPanel fond = new JPanel(new BorderLayout());
+        fond.setBackground(Charte.BLANC);
+
+        JLabel t = new JLabel(titre);
+        t.setFont(Charte.police(Font.BOLD, 20));
+        t.setForeground(Charte.PETROLE);
+        JLabel st = new JLabel(sousTitre);
+        st.setFont(Charte.SOUS_TITRE);
+        st.setForeground(Charte.TEXTE_SECONDAIRE);
+        JPanel entete = new JPanel(new GridLayout(2, 1, 0, 4));
+        entete.setOpaque(false);
+        entete.setBorder(BorderFactory.createEmptyBorder(24, 28, 12, 28));
+        entete.add(t);
+        entete.add(st);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actions.setOpaque(false);
+        actions.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, Charte.GRIS_CLAIR),
+                BorderFactory.createEmptyBorder(16, 28, 20, 18)));
+        actions.add(secondaire);
+        actions.add(principal);
+
+        fond.add(entete, BorderLayout.NORTH);
+        fond.add(formulaire, BorderLayout.CENTER);
+        fond.add(actions, BorderLayout.SOUTH);
+        dialogue.setContentPane(fond);
+        dialogue.getRootPane().setDefaultButton(principal);
+        dialogue.setMinimumSize(new Dimension(520, 0));
+        dialogue.pack();
+        dialogue.setLocationRelativeTo(dialogue.getOwner());
     }
 
     /** Message d'erreur hors formulaire (ex. action sur la liste). */

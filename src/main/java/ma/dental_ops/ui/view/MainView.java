@@ -18,7 +18,9 @@ import ma.dental_ops.service.api.UtilisateurService;
 import ma.dental_ops.ui.controller.CaisseController;
 import ma.dental_ops.ui.controller.ChargeController;
 import ma.dental_ops.ui.controller.DashboardController;
+import ma.dental_ops.ui.controller.AgendaController;
 import ma.dental_ops.ui.controller.GestionComptesController;
+import ma.dental_ops.ui.view.agenda.AgendaView;
 import ma.dental_ops.ui.view.comptes.ComptesView;
 import ma.dental_ops.ui.controller.PatientController;
 import ma.dental_ops.ui.controller.RendezVousController;
@@ -132,6 +134,10 @@ public class MainView extends JFrame {
                     context.getBean(RendezVousService.class), context.getBean(PatientService.class)))
                     .setVisible(true));
             boutons.add(btnRendezVous);
+            JButton btnAgenda = new JButton("Agenda et indisponibilités");
+            styliserBouton(btnAgenda);
+            btnAgenda.addActionListener(e -> new AgendaView(context.getBean(AgendaController.class)).setVisible(true));
+            boutons.add(btnAgenda);
         }
         if (profil) {
             JButton btnProfil = new JButton("Mon profil");

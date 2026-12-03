@@ -5,10 +5,13 @@ import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.common.security.AccesRefuseException;
 import ma.dental_ops.common.security.AuthenticationException;
 import ma.dental_ops.common.security.Session;
+import ma.dental_ops.domain.Cabinet;
 import ma.dental_ops.domain.Utilisateur;
+import ma.dental_ops.dto.cabinet.CabinetDto;
 import ma.dental_ops.dto.utilisateur.UtilisateurCreateRequest;
 import ma.dental_ops.dto.utilisateur.UtilisateurDto;
 import ma.dental_ops.dto.utilisateur.UtilisateurUpdateRequest;
+import ma.dental_ops.repository.api.CabinetRepository;
 import ma.dental_ops.repository.api.UtilisateurRepository;
 import ma.dental_ops.service.api.UtilisateurFormValidator;
 import ma.dental_ops.service.implementation.AuthServiceImpl;
@@ -26,13 +29,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** US-18 : CA-04, CA-05, CA-06, mot de passe haché, accès réservé au médecin. */
+/** US-18 : CA-04, CA-05, CA-06, CA-07, mot de passe haché, accès réservé au médecin. */
 public class GestionComptesServiceTest extends TestCase {
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
     private MemoireRepository repository;
     private GestionComptesServiceImpl service;
     private Utilisateur medecin;
+    private Cabinet cabinetEnregistre;
+    private final CabinetRepository cabinetRepository = new CabinetRepository() {
+        @Override public Cabinet find() { return cabinetEnregistre; }
+        @Override public void save(Cabinet cabinet) { cabinetEnregistre = cabinet; }
+    };
 
     @Override
     protected void setUp() {
@@ -51,7 +59,8 @@ public class GestionComptesServiceTest extends TestCase {
                 }
             }
         };
-        service = new GestionComptesServiceImpl(repository, encoder, new UtilisateurFormValidatorImpl(), transactions);
+        service = new GestionComptesServiceImpl(repository, encoder, new UtilisateurFormValidatorImpl(), transactions,
+                cabinetRepository);
         Session.getInstance().connecter(medecin);
     }
 
@@ -203,6 +212,44 @@ public class GestionComptesServiceTest extends TestCase {
     public void testLaListeNExposeJamaisLeMotDePasse() {
         for (java.lang.reflect.RecordComponent composant : UtilisateurDto.class.getRecordComponents()) {
             assertFalse(composant.getName().toLowerCase().contains("passe"));
+        }
+    }
+
+    // ----- CA-07 : paramètres du cabinet -----
+
+    public void testParametresCabinetVidesAvantPremiereSaisie() {
+        assertEquals("", service.getParametresCabinet().nom());
+    }
+
+    public void testParametresCabinetEnregistresPuisRelus() {
+        service.enregistrerParametresCabinet(new CabinetDto("  Cabinet Al Amal ", "Rabat", "0537000000",
+                "contact@alamal.ma", ""));
+
+        CabinetDto relu = service.getParametresCabinet();
+        assertEquals("Cabinet Al Amal", relu.nom());
+        assertEquals("contact@alamal.ma", relu.email());
+        assertNull(relu.logoChemin());
+    }
+
+    public void testParametresCabinetErreursParChamp() {
+        ValidationException erreur = assertValidation(() -> service.enregistrerParametresCabinet(
+                new CabinetDto("Cabinet", null, "abc", "pas-un-email", null)));
+        assertTrue(erreur.getErreurs().containsKey(UtilisateurFormValidator.CHAMP_TELEPHONE));
+        assertTrue(erreur.getErreurs().containsKey(UtilisateurFormValidator.CHAMP_EMAIL));
+
+        ValidationException sansNom = assertValidation(() -> service.enregistrerParametresCabinet(
+                new CabinetDto("", null, null, null, null)));
+        assertTrue(sansNom.getErreurs().containsKey(UtilisateurFormValidator.CHAMP_NOM));
+        assertNull(cabinetEnregistre);
+    }
+
+    public void testParametresCabinetReservesAuMedecin() {
+        Session.getInstance().connecter(repository.findByLogin("secretaire"));
+        try {
+            service.enregistrerParametresCabinet(new CabinetDto("Cabinet", null, null, null, null));
+            fail("Une secrétaire ne doit pas modifier les paramètres du cabinet");
+        } catch (AccesRefuseException attendue) {
+            assertNull(cabinetEnregistre);
         }
     }
 
