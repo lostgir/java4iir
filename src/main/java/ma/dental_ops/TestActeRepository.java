@@ -10,7 +10,7 @@ public class TestActeRepository {
 
     public static void main(String[] args) {
 
-        ActeRepositoryImpl repository = new ActeRepositoryImpl();
+        ma.dental_ops.repository.api.ActeRepository repository = ma.dental_ops.config.ApplicationContext.getInstance().getBean(ma.dental_ops.repository.api.ActeRepository.class);
 
         Acte acte = Acte.builder()
                 .libelle("Blanchiment dentaire")

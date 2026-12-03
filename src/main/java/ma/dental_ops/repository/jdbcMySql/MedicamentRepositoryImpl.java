@@ -1,7 +1,7 @@
 
 package ma.dental_ops.repository.jdbcMySql;
 
-import ma.dental_ops.config.DataSource;
+import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.domain.Medicament;
 import ma.dental_ops.repository.api.MedicamentRepository;
 
@@ -11,6 +11,16 @@ import java.util.List;
 
 public class MedicamentRepositoryImpl implements MedicamentRepository {
 
+    private final JdbcConnectionFactory connectionFactory;
+
+    public MedicamentRepositoryImpl() {
+        this(JdbcConnectionFactory.getInstance());
+    }
+
+    public MedicamentRepositoryImpl(JdbcConnectionFactory connectionFactory) {
+        this.connectionFactory = java.util.Objects.requireNonNull(connectionFactory);
+    }
+
     @Override
     public Medicament save(Medicament m) {
         String sql = """
@@ -19,7 +29,7 @@ public class MedicamentRepositoryImpl implements MedicamentRepository {
                 VALUES (?, ?, ?, ?, ?)
                 """;
 
-        try (Connection c = DataSource.getInstance().getConnection();
+        try (Connection c = connectionFactory.createConnection();
              PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             ps.setString(1, m.getNom());
@@ -45,7 +55,7 @@ public class MedicamentRepositoryImpl implements MedicamentRepository {
     public Medicament findById(Long id) {
         String sql = "SELECT * FROM medicament WHERE id_medicament = ?";
 
-        try (Connection c = DataSource.getInstance().getConnection();
+        try (Connection c = connectionFactory.createConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
 
             ps.setLong(1, id);
@@ -66,7 +76,7 @@ public class MedicamentRepositoryImpl implements MedicamentRepository {
         List<Medicament> liste = new ArrayList<>();
         String sql = "SELECT * FROM medicament ORDER BY nom";
 
-        try (Connection c = DataSource.getInstance().getConnection();
+        try (Connection c = connectionFactory.createConnection();
              PreparedStatement ps = c.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
 
@@ -83,7 +93,7 @@ public class MedicamentRepositoryImpl implements MedicamentRepository {
     public void updateStock(Long id, Integer stock) {
         String sql = "UPDATE medicament SET stock = ? WHERE id_medicament = ?";
 
-        try (Connection c = DataSource.getInstance().getConnection();
+        try (Connection c = connectionFactory.createConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
 
             ps.setInt(1, stock);

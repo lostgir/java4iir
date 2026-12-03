@@ -1,7 +1,7 @@
-
 package ma.dental_ops.repository.api;
 
 import ma.dental_ops.domain.Patient;
+import ma.dental_ops.dto.PageResult;
 
 import java.sql.Connection;
 import java.util.List;
@@ -17,9 +17,15 @@ public interface PatientRepository {
 
     List<Patient> findAll();
 
-    // Archivage et désarchivage du patient
+    // T13 : Modifier un patient
+    void update(Patient patient);
+
+    // US-03 : Archiver un patient
     void updateArchiveStatus(Long id, boolean archive);
 
-    // Recherche par nom ou téléphone
+    // US-03 : Rechercher un patient
     List<Patient> searchByNomOrTelephone(String searchTerm);
+
+    PageResult<Patient> searchPage(String searchTerm, int page, int pageSize);
+
 }

@@ -1,6 +1,6 @@
 package ma.dental_ops;
 
-import ma.dental_ops.config.DataSource;
+import ma.dental_ops.config.JdbcConnectionFactory;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
@@ -10,7 +10,7 @@ public class TestConnexion {
     public static void main(String[] args) {
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection()) {
+                     JdbcConnectionFactory.getInstance().createConnection()) {
 
             System.out.println("Connexion MySQL réussie !");
 

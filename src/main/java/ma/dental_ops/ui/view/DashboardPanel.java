@@ -1,18 +1,10 @@
 
 package ma.dental_ops.ui.view;
+import ma.dental_ops.config.ApplicationContext;
 
-import ma.dental_ops.service.implementation.DashboardServiceImpl;
 import ma.dental_ops.ui.controller.DashboardController;
 
-import ma.dental_ops.repository.jdbcMySql.ActeRepositoryImpl;
-import ma.dental_ops.repository.jdbcMySql.OrdonnanceRepositoryImpl;
-import ma.dental_ops.repository.jdbcMySql.OrdonnanceMedicamentRepositoryImpl;
-import ma.dental_ops.repository.jdbcMySql.MedicamentRepositoryImpl;
-import ma.dental_ops.repository.jdbcMySql.CertificatMedicalRepositoryImpl;
 
-import ma.dental_ops.service.implementation.ActeServiceImpl;
-import ma.dental_ops.service.implementation.OrdonnanceServiceImpl;
-import ma.dental_ops.service.implementation.CertificatMedicalServiceImpl;
 
 import ma.dental_ops.ui.controller.ActeController;
 import ma.dental_ops.ui.controller.OrdonnanceController;
@@ -38,7 +30,7 @@ public class DashboardPanel extends JPanel {
     private final DashboardController controller;
 
     public DashboardPanel() {
-        this(new DashboardController(new DashboardServiceImpl()));
+        this(ApplicationContext.getInstance().getBean(DashboardController.class));
     }
 
     public DashboardPanel(DashboardController controller) {
@@ -271,54 +263,16 @@ public class DashboardPanel extends JPanel {
 
     // US-09 : Gestion des actes
     private void ouvrirActes() {
-
-        ActeRepositoryImpl repository = new ActeRepositoryImpl();
-
-        ActeServiceImpl service = new ActeServiceImpl(repository);
-
-        ActeController controller = new ActeController(service);
-
-        new ActeView(controller).setVisible(true);
+        new ActeView(ApplicationContext.getInstance().getBean(ActeController.class)).setVisible(true);
     }
 
     // US-10 : Gestion des ordonnances
     private void ouvrirOrdonnances() {
-
-        OrdonnanceRepositoryImpl ordonnanceRepo =
-                new OrdonnanceRepositoryImpl();
-
-        OrdonnanceMedicamentRepositoryImpl ligneRepo =
-                new OrdonnanceMedicamentRepositoryImpl();
-
-        MedicamentRepositoryImpl medicamentRepo =
-                new MedicamentRepositoryImpl();
-
-        OrdonnanceServiceImpl service = new OrdonnanceServiceImpl(
-                ordonnanceRepo,
-                ligneRepo,
-                medicamentRepo
-        );
-
-        OrdonnanceController controller = new OrdonnanceController(
-                service,
-                medicamentRepo
-        );
-
-        new OrdonnanceView(controller).setVisible(true);
+        new OrdonnanceView(ApplicationContext.getInstance().getBean(OrdonnanceController.class)).setVisible(true);
     }
 
     // US-11 : Certificats médicaux
     private void ouvrirCertificats() {
-
-        CertificatMedicalRepositoryImpl repository =
-                new CertificatMedicalRepositoryImpl();
-
-        CertificatMedicalServiceImpl service =
-                new CertificatMedicalServiceImpl(repository);
-
-        CertificatMedicalController controller =
-                new CertificatMedicalController(service);
-
-        new CertificatMedicalView(controller).setVisible(true);
+        new CertificatMedicalView(ApplicationContext.getInstance().getBean(CertificatMedicalController.class)).setVisible(true);
     }
 }

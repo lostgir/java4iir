@@ -1,5 +1,7 @@
 
 package ma.dental_ops.service.implementation;
+import ma.dental_ops.common.security.Session;
+import ma.dental_ops.common.enums.Droit;
 
 import ma.dental_ops.domain.Ordonnance;
 import ma.dental_ops.domain.OrdonnanceMedicament;
@@ -30,6 +32,7 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
     public Ordonnance creerOrdonnance(
             Ordonnance ordonnance,
             List<OrdonnanceMedicament> medicaments) {
+        Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
 
         if (ordonnance == null || ordonnance.getConsultationId() == null) {
             throw new IllegalArgumentException("Consultation obligatoire");
@@ -74,16 +77,19 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
 
     @Override
     public List<Ordonnance> afficherOrdonnances() {
+        Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
         return ordonnanceRepository.findAll();
     }
 
     @Override
     public List<OrdonnanceMedicament> afficherMedicaments(Long ordonnanceId) {
+        Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
         return ligneRepository.findByOrdonnanceId(ordonnanceId);
     }
 
     @Override
     public void supprimerOrdonnance(Long id) {
+        Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
         if (id == null) {
             throw new IllegalArgumentException("ID obligatoire");
         }

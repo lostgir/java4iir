@@ -1,4 +1,3 @@
-
 package ma.dental_ops.domain;
 
 import lombok.AllArgsConstructor;
@@ -16,9 +15,8 @@ import java.time.LocalTime;
 public class RendezVous {
 
     private Long idRendezVous;
-    private String nomPatient;
+    private Long patientId;
     private LocalDate dateRendezVous;
     private LocalTime heureRendezVous;
-    private String motif;
     private String statut;
 }

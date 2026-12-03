@@ -157,10 +157,12 @@ VALUES
 -- =====================================================
 
 INSERT INTO facture
-(patient_id, date_facture, montant_total, statut)
+(patient_id, consultation_id, patient_nom, numero, date_facture, montant_total, statut)
 VALUES
-    (1, CURRENT_DATE, 450.00, 'PAYEE'),
- (2, CURRENT_DATE, 400.00, 'EN_ATTENTE');
+    (1, 1, 'Alami Youssef', CONCAT('FAC-', YEAR(CURRENT_DATE), '-00001'), CURRENT_DATE, 450.00, 'EN_ATTENTE'),
+    (2, 2, 'Bennani Sara', CONCAT('FAC-', YEAR(CURRENT_DATE), '-00002'), CURRENT_DATE, 400.00, 'EN_ATTENTE');
+
+INSERT INTO facture_sequence (annee, dernier_numero) VALUES (YEAR(CURRENT_DATE), 2);
 
 -- =====================================================
 -- 15. DETAIL_FACTURE
@@ -169,9 +171,12 @@ VALUES
 INSERT INTO detail_facture
 (facture_id, designation, quantite, prix_unitaire)
 VALUES
-(1, 'Détartrage', 1, 300.00),
-(1, 'Consultation', 1, 150.00),
-(2, 'Soin carie', 1, 400.00);
+    (1, 'Détartrage', 1, 300.00),
+    (1, 'Consultation', 1, 150.00),
+    (2, 'Soin carie', 1, 400.00);
+
+UPDATE consultation SET statut = 'VALIDEE' WHERE id_consultation IN (1, 2);
+UPDATE facture SET statut = 'VALIDEE', date_validation = CURRENT_TIMESTAMP WHERE id_facture IN (1, 2);
 
 -- =====================================================
 -- 16. PAIEMENTS
@@ -182,6 +187,8 @@ INSERT INTO paiement
 VALUES
     (1, 450.00, CURRENT_DATE, 'ESPECES', 'PAYE'),
     (2, 200.00, CURRENT_DATE, 'CARTE', 'PAYE');
+
+UPDATE facture SET statut = 'PAYEE' WHERE id_facture = 1;
 
 -- =====================================================
 -- 17. ALLERGIES

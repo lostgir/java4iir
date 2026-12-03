@@ -1,7 +1,7 @@
 
 package ma.dental_ops.repository.jdbcMySql;
 
-import ma.dental_ops.config.DataSource;
+import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.domain.AntecedentMedical;
 import ma.dental_ops.repository.api.AntecedentMedicalRepository;
 
@@ -12,11 +12,21 @@ import java.util.List;
 public class AntecedentMedicalRepositoryImpl
         implements AntecedentMedicalRepository {
 
+    private final JdbcConnectionFactory connectionFactory;
+
+    public AntecedentMedicalRepositoryImpl() {
+        this(JdbcConnectionFactory.getInstance());
+    }
+
+    public AntecedentMedicalRepositoryImpl(JdbcConnectionFactory connectionFactory) {
+        this.connectionFactory = java.util.Objects.requireNonNull(connectionFactory);
+    }
+
     @Override
     public AntecedentMedical save(AntecedentMedical antecedent) {
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection()) {
+                     connectionFactory.createConnection()) {
 
             return save(antecedent, connection);
 
@@ -84,7 +94,7 @@ public class AntecedentMedicalRepositoryImpl
         List<AntecedentMedical> antecedents = new ArrayList<>();
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     connectionFactory.createConnection();
              PreparedStatement ps = connection.prepareStatement(sql)) {
 
             ps.setLong(1, dossierId);
@@ -116,7 +126,7 @@ public class AntecedentMedicalRepositoryImpl
                 """;
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     connectionFactory.createConnection();
              PreparedStatement ps = connection.prepareStatement(sql)) {
 
             ps.setLong(1, id);
@@ -149,7 +159,7 @@ public class AntecedentMedicalRepositoryImpl
                 """;
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     connectionFactory.createConnection();
              PreparedStatement ps = connection.prepareStatement(sql)) {
 
             ps.setString(1, antecedent.getTypeAntecedent());
@@ -183,7 +193,7 @@ public class AntecedentMedicalRepositoryImpl
                 """;
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     connectionFactory.createConnection();
              PreparedStatement ps = connection.prepareStatement(sql)) {
 
             ps.setLong(1, id);

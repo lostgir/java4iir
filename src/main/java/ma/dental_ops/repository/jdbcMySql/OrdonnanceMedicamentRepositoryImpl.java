@@ -1,7 +1,7 @@
 
 package ma.dental_ops.repository.jdbcMySql;
 
-import ma.dental_ops.config.DataSource;
+import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.domain.OrdonnanceMedicament;
 import ma.dental_ops.repository.api.OrdonnanceMedicamentRepository;
 
@@ -12,6 +12,16 @@ import java.util.List;
 public class OrdonnanceMedicamentRepositoryImpl
         implements OrdonnanceMedicamentRepository {
 
+    private final JdbcConnectionFactory connectionFactory;
+
+    public OrdonnanceMedicamentRepositoryImpl() {
+        this(JdbcConnectionFactory.getInstance());
+    }
+
+    public OrdonnanceMedicamentRepositoryImpl(JdbcConnectionFactory connectionFactory) {
+        this.connectionFactory = java.util.Objects.requireNonNull(connectionFactory);
+    }
+
     @Override
     public OrdonnanceMedicament save(OrdonnanceMedicament ligne) {
         String sql = """
@@ -20,7 +30,7 @@ public class OrdonnanceMedicamentRepositoryImpl
                 VALUES (?, ?, ?, ?, ?)
                 """;
 
-        try (Connection c = DataSource.getInstance().getConnection();
+        try (Connection c = connectionFactory.createConnection();
              PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             ps.setLong(1, ligne.getOrdonnanceId());
@@ -51,7 +61,7 @@ public class OrdonnanceMedicamentRepositoryImpl
                 WHERE ordonnance_id = ?
                 """;
 
-        try (Connection c = DataSource.getInstance().getConnection();
+        try (Connection c = connectionFactory.createConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
 
             ps.setLong(1, ordonnanceId);
@@ -80,7 +90,7 @@ public class OrdonnanceMedicamentRepositoryImpl
     public void deleteByOrdonnanceId(Long ordonnanceId) {
         String sql = "DELETE FROM ordonnance_medicament WHERE ordonnance_id = ?";
 
-        try (Connection c = DataSource.getInstance().getConnection();
+        try (Connection c = connectionFactory.createConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
 
             ps.setLong(1, ordonnanceId);

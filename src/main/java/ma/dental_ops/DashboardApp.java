@@ -1,30 +1,21 @@
 package ma.dental_ops;
 
-import ma.dental_ops.service.implementation.DashboardServiceImpl;
+import ma.dental_ops.config.ApplicationContext;
+import ma.dental_ops.service.api.DashboardService;
 import ma.dental_ops.ui.controller.DashboardController;
-import ma.dental_ops.ui.view.DashboardPanel;
+import ma.dental_ops.ui.view.DashboardView;
 
-import javax.swing.*;
+import javax.swing.SwingUtilities;
 
 public class DashboardApp {
 
     public static void main(String[] args) {
-
         SwingUtilities.invokeLater(() -> {
+            DashboardController controller = new DashboardController(
+                    ApplicationContext.getInstance().getBean(DashboardService.class));
 
-            DashboardController controller =
-                    new DashboardController(new DashboardServiceImpl());
-
-            DashboardPanel dashboard =
-                    new DashboardPanel(controller);
-
-            JFrame frame = new JFrame("DentalSoft - Tableau de bord");
-
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setContentPane(dashboard);
-            frame.setSize(1200, 750);
-            frame.setLocationRelativeTo(null);
-            frame.setVisible(true);
+            DashboardView view = new DashboardView(controller);
+            view.setVisible(true);
         });
     }
 }

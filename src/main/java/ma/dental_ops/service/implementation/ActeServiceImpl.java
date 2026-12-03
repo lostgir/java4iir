@@ -1,5 +1,7 @@
 
 package ma.dental_ops.service.implementation;
+import ma.dental_ops.common.security.Session;
+import ma.dental_ops.common.enums.Droit;
 
 import ma.dental_ops.domain.Acte;
 import ma.dental_ops.repository.api.ActeRepository;
@@ -17,12 +19,14 @@ public class ActeServiceImpl implements ActeService {
 
     @Override
     public Acte ajouterActe(Acte acte) {
+        Session.getInstance().exiger(Droit.GERER_REFERENTIELS);
         validerActe(acte);
         return acteRepository.save(acte);
     }
 
     @Override
     public Acte rechercherActe(Long id) {
+        Session.getInstance().exiger(Droit.GERER_REFERENTIELS);
         if (id == null) {
             throw new IllegalArgumentException("ID obligatoire");
         }
@@ -38,11 +42,13 @@ public class ActeServiceImpl implements ActeService {
 
     @Override
     public List<Acte> afficherTousLesActes() {
+        Session.getInstance().exiger(Droit.GERER_REFERENTIELS);
         return acteRepository.findAll();
     }
 
     @Override
     public Acte modifierActe(Acte acte) {
+        Session.getInstance().exiger(Droit.GERER_REFERENTIELS);
         validerActe(acte);
 
         if (acte.getId() == null) {
@@ -54,6 +60,7 @@ public class ActeServiceImpl implements ActeService {
 
     @Override
     public void supprimerActe(Long id) {
+        Session.getInstance().exiger(Droit.GERER_REFERENTIELS);
         if (id == null) {
             throw new IllegalArgumentException("ID obligatoire");
         }

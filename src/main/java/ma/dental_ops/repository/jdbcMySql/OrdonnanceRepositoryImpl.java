@@ -1,7 +1,7 @@
 
 package ma.dental_ops.repository.jdbcMySql;
 
-import ma.dental_ops.config.DataSource;
+import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.domain.Ordonnance;
 import ma.dental_ops.repository.api.OrdonnanceRepository;
 
@@ -11,6 +11,16 @@ import java.util.List;
 
 public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
 
+    private final JdbcConnectionFactory connectionFactory;
+
+    public OrdonnanceRepositoryImpl() {
+        this(JdbcConnectionFactory.getInstance());
+    }
+
+    public OrdonnanceRepositoryImpl(JdbcConnectionFactory connectionFactory) {
+        this.connectionFactory = java.util.Objects.requireNonNull(connectionFactory);
+    }
+
     @Override
     public Ordonnance save(Ordonnance ordonnance) {
         String sql = """
@@ -19,7 +29,7 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
                 VALUES (?, ?, ?)
                 """;
 
-        try (Connection c = DataSource.getInstance().getConnection();
+        try (Connection c = connectionFactory.createConnection();
              PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             ps.setLong(1, ordonnance.getConsultationId());
@@ -43,7 +53,7 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
     public Ordonnance findById(Long id) {
         String sql = "SELECT * FROM ordonnance WHERE id_ordonnance = ?";
 
-        try (Connection c = DataSource.getInstance().getConnection();
+        try (Connection c = connectionFactory.createConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
 
             ps.setLong(1, id);
@@ -64,7 +74,7 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
         List<Ordonnance> liste = new ArrayList<>();
         String sql = "SELECT * FROM ordonnance ORDER BY id_ordonnance DESC";
 
-        try (Connection c = DataSource.getInstance().getConnection();
+        try (Connection c = connectionFactory.createConnection();
              PreparedStatement ps = c.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
 
@@ -81,7 +91,7 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
     public void deleteById(Long id) {
         String sql = "DELETE FROM ordonnance WHERE id_ordonnance = ?";
 
-        try (Connection c = DataSource.getInstance().getConnection();
+        try (Connection c = connectionFactory.createConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
 
             ps.setLong(1, id);

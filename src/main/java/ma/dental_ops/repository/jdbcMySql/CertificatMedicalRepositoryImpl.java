@@ -1,7 +1,7 @@
 
 package ma.dental_ops.repository.jdbcMySql;
 
-import ma.dental_ops.config.DataSource;
+import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.domain.CertificatMedical;
 import ma.dental_ops.repository.api.CertificatMedicalRepository;
 
@@ -11,13 +11,23 @@ import java.util.List;
 
 public class CertificatMedicalRepositoryImpl implements CertificatMedicalRepository {
 
+    private final JdbcConnectionFactory connectionFactory;
+
+    public CertificatMedicalRepositoryImpl() {
+        this(JdbcConnectionFactory.getInstance());
+    }
+
+    public CertificatMedicalRepositoryImpl(JdbcConnectionFactory connectionFactory) {
+        this.connectionFactory = java.util.Objects.requireNonNull(connectionFactory);
+    }
+
     @Override
     public CertificatMedical save(CertificatMedical certificat) {
         String sql = "INSERT INTO certificat_medical " +
                 "(consultation_id, date_certificat, motif, duree_repos, observations) " +
                 "VALUES (?, ?, ?, ?, ?)";
 
-        try (Connection conn = DataSource.getInstance().getConnection();
+        try (Connection conn = connectionFactory.createConnection();
              PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             ps.setLong(1, certificat.getConsultationId());
@@ -51,7 +61,7 @@ public class CertificatMedicalRepositoryImpl implements CertificatMedicalReposit
     public CertificatMedical findById(Long id) {
         String sql = "SELECT * FROM certificat_medical WHERE id_certificat = ?";
 
-        try (Connection conn = DataSource.getInstance().getConnection();
+        try (Connection conn = connectionFactory.createConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, id);
@@ -74,7 +84,7 @@ public class CertificatMedicalRepositoryImpl implements CertificatMedicalReposit
         List<CertificatMedical> certificats = new ArrayList<>();
         String sql = "SELECT * FROM certificat_medical ORDER BY id_certificat DESC";
 
-        try (Connection conn = DataSource.getInstance().getConnection();
+        try (Connection conn = connectionFactory.createConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
 
@@ -93,7 +103,7 @@ public class CertificatMedicalRepositoryImpl implements CertificatMedicalReposit
     public void deleteById(Long id) {
         String sql = "DELETE FROM certificat_medical WHERE id_certificat = ?";
 
-        try (Connection conn = DataSource.getInstance().getConnection();
+        try (Connection conn = connectionFactory.createConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, id);

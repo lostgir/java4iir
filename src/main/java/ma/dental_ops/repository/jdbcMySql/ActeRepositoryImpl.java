@@ -1,7 +1,7 @@
 
 package ma.dental_ops.repository.jdbcMySql;
 
-import ma.dental_ops.config.DataSource;
+import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.domain.Acte;
 import ma.dental_ops.repository.api.ActeRepository;
 
@@ -10,6 +10,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ActeRepositoryImpl implements ActeRepository {
+
+    private final JdbcConnectionFactory connectionFactory;
+
+    public ActeRepositoryImpl() {
+        this(JdbcConnectionFactory.getInstance());
+    }
+
+    public ActeRepositoryImpl(JdbcConnectionFactory connectionFactory) {
+        this.connectionFactory = java.util.Objects.requireNonNull(connectionFactory);
+    }
 
     @Override
     public Acte save(Acte acte) {
@@ -21,7 +31,7 @@ public class ActeRepositoryImpl implements ActeRepository {
                 """;
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     connectionFactory.createConnection();
              PreparedStatement ps = connection.prepareStatement(
                      sql, Statement.RETURN_GENERATED_KEYS)) {
 
@@ -56,7 +66,7 @@ public class ActeRepositoryImpl implements ActeRepository {
         String sql = "SELECT * FROM acte WHERE id_acte = ?";
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     connectionFactory.createConnection();
              PreparedStatement ps = connection.prepareStatement(sql)) {
 
             ps.setLong(1, id);
@@ -82,7 +92,7 @@ public class ActeRepositoryImpl implements ActeRepository {
         String sql = "SELECT * FROM acte ORDER BY id_acte DESC";
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     connectionFactory.createConnection();
              PreparedStatement ps = connection.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
 
@@ -108,7 +118,7 @@ public class ActeRepositoryImpl implements ActeRepository {
                 """;
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     connectionFactory.createConnection();
              PreparedStatement ps = connection.prepareStatement(sql)) {
 
             ps.setString(1, acte.getLibelle());
@@ -142,7 +152,7 @@ public class ActeRepositoryImpl implements ActeRepository {
         String sql = "DELETE FROM acte WHERE id_acte = ?";
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     connectionFactory.createConnection();
              PreparedStatement ps = connection.prepareStatement(sql)) {
 
             ps.setLong(1, id);
