@@ -6,20 +6,20 @@ import ma.dental_ops.repository.api.FactureDAO;
 import ma.dental_ops.service.api.FacturationService;
 import ma.dental_ops.repository.api.ConsultationRepository;
 import ma.dental_ops.repository.api.DossierMedicalRepository;
+import ma.dental_ops.repository.api.FactureRepository;
 import ma.dental_ops.repository.api.FileAttenteRepository;
 import ma.dental_ops.repository.api.PatientRepository;
 import ma.dental_ops.repository.api.RendezVousRepository;
 import ma.dental_ops.repository.api.UtilisateurRepository;
 import ma.dental_ops.service.api.AuthService;
-import ma.dental_ops.service.api.CabinetService;
-import ma.dental_ops.service.api.GestionComptesService;
-import ma.dental_ops.service.api.UtilisateurFormValidator;
+import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ChargeService;
 import ma.dental_ops.service.api.DashboardService;
 import ma.dental_ops.service.api.FileAttenteService;
 import ma.dental_ops.service.api.LoginFormValidator;
 import ma.dental_ops.service.api.PasswordEncoder;
 import ma.dental_ops.service.api.PatientService;
+import ma.dental_ops.service.api.RendezVousService;
 import ma.dental_ops.service.api.UtilisateurService;
 import ma.dental_ops.service.shared.transaction.JdbcTransactionManager;
 import ma.dental_ops.service.shared.transaction.TransactionManager;
@@ -43,6 +43,12 @@ import java.util.Properties;
  * par constructeur.</p>
  */
 public final class ApplicationContext {
+
+    /** Implémentations utilisées quand une clé est absente de application.properties. */
+    private static final Map<String, String> DEFAULTS = Map.of(
+            "service.rendezVous", "ma.dental_ops.service.implementation.RendezVousServiceImpl",
+            "repository.facture", "ma.dental_ops.repository.jdbcMySql.FactureRepositoryImpl",
+            "service.caisse", "ma.dental_ops.service.implementation.CaisseServiceImpl");
 
     private static final ApplicationContext INSTANCE = new ApplicationContext();
 
@@ -163,26 +169,20 @@ public final class ApplicationContext {
         register(ChargeService.class, create(
                 "service.charge", ChargeService.class,
                 new Class<?>[]{ChargeRepository.class}, chargeRepository));
+        // Clé facultative : les application.properties existants n'ont pas à être modifiés.
+        register(RendezVousService.class, create(
+                "service.rendezVous", RendezVousService.class,
+                new Class<?>[]{RendezVousRepository.class, PatientRepository.class},
+                rendezVousRepository, patientRepository));
 
-        // Controleurs (ChargeController depend de l'utilisateur connecte : il est cree par MainView).
-        register(LoginController.class, create(
-                "controller.login", LoginController.class,
-                new Class<?>[]{AuthService.class, LoginFormValidator.class},
-                getBean(AuthService.class), loginFormValidator));
-        register(PatientController.class, create(
-                "controller.patient", PatientController.class,
-                new Class<?>[]{PatientService.class}, getBean(PatientService.class)));
-        register(UtilisateurController.class, create(
-                "controller.utilisateur", UtilisateurController.class,
-                new Class<?>[]{UtilisateurService.class}, getBean(UtilisateurService.class)));
-        register(DashboardController.class, create(
-                "controller.dashboard", DashboardController.class,
-                new Class<?>[]{DashboardService.class}, getBean(DashboardService.class)));
-        register(GestionComptesController.class, createOuDefaut(
-                "controller.gestionComptes", GestionComptesController.class,
-                "ma.dental_ops.ui.controller.GestionComptesController",
-                new Class<?>[]{GestionComptesService.class, CabinetService.class},
-                getBean(GestionComptesService.class), getBean(CabinetService.class)));
+        FactureRepository factureRepository = create(
+                "repository.facture", FactureRepository.class,
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory);
+        register(FactureRepository.class, factureRepository);
+        register(CaisseService.class, create(
+                "service.caisse", CaisseService.class,
+                new Class<?>[]{FactureRepository.class, PatientRepository.class},
+                factureRepository, patientRepository));
     }
 
     private <T> void register(Class<T> contract, T bean) {
@@ -234,7 +234,7 @@ public final class ApplicationContext {
     }
 
     private String requiredProperty(String key) {
-        String value = properties.getProperty(key);
+        String value = properties.getProperty(key, DEFAULTS.get(key));
         if (value == null || value.isBlank()) {
             throw new IllegalStateException("Composant non configure : " + key
                     + " (fichier : " + AppConfig.source() + ")");

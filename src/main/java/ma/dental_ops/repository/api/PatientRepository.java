@@ -17,6 +17,9 @@ public interface PatientRepository {
 
     List<Patient> findAll();
 
+    // T13 : Modifier un patient
+    void update(Patient patient);
+
     // US-03 : Archiver un patient
     void updateArchiveStatus(Long id, boolean archive);
 

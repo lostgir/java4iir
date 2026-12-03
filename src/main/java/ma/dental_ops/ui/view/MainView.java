@@ -4,13 +4,19 @@ import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.common.enums.Droit;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.config.ApplicationContext;
+import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ChargeService;
 import ma.dental_ops.service.api.FileAttenteService;
+import ma.dental_ops.service.api.PatientService;
+import ma.dental_ops.service.api.RendezVousService;
+import ma.dental_ops.service.api.UtilisateurService;
+import ma.dental_ops.ui.controller.CaisseController;
 import ma.dental_ops.ui.controller.ChargeController;
 import ma.dental_ops.ui.controller.DashboardController;
 import ma.dental_ops.ui.controller.GestionComptesController;
 import ma.dental_ops.ui.view.comptes.ComptesView;
 import ma.dental_ops.ui.controller.PatientController;
+import ma.dental_ops.ui.controller.RendezVousController;
 import ma.dental_ops.ui.controller.UtilisateurController;
 
 import javax.swing.*;
@@ -35,7 +41,7 @@ public class MainView extends JFrame {
         this.onLogout = onLogout;
         this.context = ApplicationContext.getInstance();
         setTitle("DentalSoft - Menu principal");
-        setSize(650, 620);
+        setSize(600, 620);
         setDefaultCloseOperation(onLogout != null ? JFrame.DISPOSE_ON_CLOSE : JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -69,9 +75,9 @@ public class MainView extends JFrame {
         boolean fileAttente = session.peut(Droit.GERER_AGENDA);
         boolean patients = session.peut(Droit.GERER_PATIENTS);
         boolean profil = utilisateurConnecte != null && session.peut(Droit.GERER_PROFIL);
-        boolean comptes = session.peut(Droit.GERER_UTILISATEURS);
+        boolean rendezVous = session.peut(Droit.GERER_AGENDA);
         int nombreBoutons = Math.max(1, (dashboard ? 1 : 0) + (charges ? 1 : 0) + (fileAttente ? 1 : 0)
-                + (patients ? 1 : 0) + (comptes ? 1 : 0) + (profil ? 1 : 0) + (onLogout != null ? 1 : 0));
+                + (patients ? 1 : 0) + (rendezVous ? 1 : 0) + (profil ? 1 : 0) + (onLogout != null ? 1 : 0));
         JPanel boutons = new JPanel(new GridLayout(nombreBoutons, 1, 15, 15));
         boutons.setBackground(Color.WHITE);
 
@@ -108,20 +114,21 @@ public class MainView extends JFrame {
             boutons.add(btnFileAttente);
         }
         if (patients) {
-            JButton btnPatients = new JButton("Rechercher des patients");
+            JButton btnPatients = new JButton("Gestion des patients");
             styliserBouton(btnPatients);
             btnPatients.addActionListener(e -> new PatientListView(
-                    context.getBean(PatientController.class))
+                    new PatientController(context.getBean(PatientService.class), context.getBean(UtilisateurService.class)),
+                    new CaisseController(context.getBean(CaisseService.class)))
                     .setVisible(true));
             boutons.add(btnPatients);
         }
-        if (comptes) {
-            // US-18 : reserve au medecin (le service verifie aussi le droit).
-            JButton btnComptes = new JButton("Gestion des comptes");
-            styliserBouton(btnComptes);
-            btnComptes.addActionListener(e -> new ComptesView(
-                    context.getBean(GestionComptesController.class)).setVisible(true));
-            boutons.add(btnComptes);
+        if (rendezVous) {
+            JButton btnRendezVous = new JButton("Rendez-vous");
+            styliserBouton(btnRendezVous);
+            btnRendezVous.addActionListener(e -> new RendezVousView(new RendezVousController(
+                    context.getBean(RendezVousService.class), context.getBean(PatientService.class)))
+                    .setVisible(true));
+            boutons.add(btnRendezVous);
         }
         if (profil) {
             JButton btnProfil = new JButton("Mon profil");
