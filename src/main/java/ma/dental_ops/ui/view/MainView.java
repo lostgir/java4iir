@@ -6,6 +6,8 @@ import ma.dental_ops.common.security.Session;
 import ma.dental_ops.config.ApplicationContext;
 import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ChargeService;
+import ma.dental_ops.service.api.ConsultationService;
+import ma.dental_ops.service.api.FacturationService;
 import ma.dental_ops.service.api.DashboardService;
 import ma.dental_ops.service.api.FileAttenteService;
 import ma.dental_ops.service.api.PatientService;
@@ -69,6 +71,8 @@ public class MainView extends JFrame {
         Session session = Session.getInstance();
         boolean dashboard = session.peut(Droit.CONSULTER_TABLEAU_BORD);
         boolean charges = session.peut(Droit.GERER_CHARGES);
+        boolean consultations = session.peut(Droit.GERER_CONSULTATIONS);
+        boolean finances = session.peut(Droit.CONSULTER_FINANCES);
         boolean fileAttente = session.peut(Droit.GERER_AGENDA);
         boolean patients = session.peut(Droit.GERER_PATIENTS);
         boolean profil = utilisateurConnecte != null && session.peut(Droit.GERER_PROFIL);
@@ -83,6 +87,20 @@ public class MainView extends JFrame {
             styliserBouton(btnDashboard);
             btnDashboard.addActionListener(e -> ouvrirDashboard());
             boutons.add(btnDashboard);
+        }
+        if (finances) {
+            JButton bouton = new JButton("Facturation");
+            styliserBouton(bouton);
+            bouton.addActionListener(e -> new FactureView(
+                    context.getBean(FacturationService.class)).setVisible(true));
+            boutons.add(bouton);
+        }
+        if (consultations) {
+            JButton bouton = new JButton("Consultations médicales");
+            styliserBouton(bouton);
+            bouton.addActionListener(e -> new ConsultationView(
+                    context.getBean(ConsultationService.class)).setVisible(true));
+            boutons.add(bouton);
         }
         if (charges) {
             JButton btnCharges = new JButton("Gestion des charges");
