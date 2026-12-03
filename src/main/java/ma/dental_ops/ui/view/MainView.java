@@ -40,7 +40,7 @@ public class MainView extends JFrame {
         this.onLogout = onLogout;
         this.context = ApplicationContext.getInstance();
         setTitle("DentalSoft - Menu principal");
-        setSize(600, 620);
+        setSize(600, 700);
         setDefaultCloseOperation(onLogout != null ? JFrame.DISPOSE_ON_CLOSE : JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -73,8 +73,10 @@ public class MainView extends JFrame {
         boolean patients = session.peut(Droit.GERER_PATIENTS);
         boolean profil = utilisateurConnecte != null && session.peut(Droit.GERER_PROFIL);
         boolean rendezVous = session.peut(Droit.GERER_AGENDA);
+        boolean caisse = session.peut(Droit.CONSULTER_FINANCES);
         int nombreBoutons = Math.max(1, (dashboard ? 1 : 0) + (charges ? 1 : 0) + (fileAttente ? 1 : 0)
-                + (patients ? 1 : 0) + (rendezVous ? 1 : 0) + (profil ? 1 : 0) + (onLogout != null ? 1 : 0));
+                + (patients ? 1 : 0) + (rendezVous ? 1 : 0) + (caisse ? 1 : 0) + (profil ? 1 : 0)
+                + (onLogout != null ? 1 : 0));
         JPanel boutons = new JPanel(new GridLayout(nombreBoutons, 1, 15, 15));
         boutons.setBackground(Color.WHITE);
 
@@ -112,6 +114,14 @@ public class MainView extends JFrame {
                     context.getBean(RendezVousService.class), context.getBean(PatientService.class)))
                     .setVisible(true));
             boutons.add(btnRendezVous);
+        }
+        if (caisse) {
+            JButton btnCaisse = new JButton("Caisse");
+            styliserBouton(btnCaisse);
+            btnCaisse.addActionListener(e -> new CaisseView(new CaisseController(
+                    context.getBean(CaisseService.class), context.getBean(PatientService.class)))
+                    .setVisible(true));
+            boutons.add(btnCaisse);
         }
         if (profil) {
             JButton btnProfil = new JButton("Mon profil");

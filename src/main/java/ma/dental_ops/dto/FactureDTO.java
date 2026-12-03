@@ -11,6 +11,7 @@ import java.time.LocalDate;
 @Builder
 public class FactureDTO {
     private Long id;
+    private Long patientId;
     private LocalDate dateFacture;
     private BigDecimal montantTotal;
     private BigDecimal montantPaye;
