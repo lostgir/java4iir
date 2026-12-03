@@ -84,7 +84,70 @@ mvn exec:java "-Dexec.mainClass=ma.dental_ops.App"
 
 ou via votre IDE, en executant directement la classe `App`.
 
+## Facturation (E-06)
+
+Sur une base existante, appliquer une seule fois `database/migrations/V6__facturation.sql`
+après V5. Sauvegarder la base avant la migration. Elle conserve les factures,
+leurs montants et leurs statuts, attribue les numéros historiques par année et
+initialise la séquence. Elle refuse les doublons de consultation existants, qui
+doivent être examinés avant de la relancer. Une base neuve utilise directement
+le schéma et le seed actualisés.
+
+Ajouter ces clés au fichier local `application.properties`.
+
+```properties
+repository.facture=ma.dental_ops.repository.jdbcMySql.FactureDAOImpl
+service.facturation=ma.dental_ops.service.implementation.FacturationServiceImpl
+```
+
+La secrétaire ouvre **Facturation**, choisit une consultation validée dans la liste
+patient/date, puis clique sur **Générer**. Le service copie les interventions et
+leurs prix appliqués, calcule le total en BigDecimal et réserve le numéro
+`FAC-AAAA-NNNNN` sous verrou annuel. Un nouvel appel pour la même consultation
+renvoie la même facture, même si elle a été annulée.
+
+**Valider** fige la facture. **Annuler** exige un motif et refuse tout paiement actif.
+Le médecin dispose de la lecture, de la prévisualisation et de l'impression.
+Le document A4 paginé utilise les lignes enregistrées et indique le statut.
+La réimpression ne génère aucune nouvelle facture. Le total est affiché en MAD.
+Les modifications des tarifs catalogue n'affectent jamais les lignes déjà générées.
+
+Les tests unitaires s'exécutent avec le build Docker habituel.
+`FacturationRepositoryIT` exige une base MySQL jetable `facturation_test`,
+initialisée avec le schéma V6 complet, et réinitialise ses tables de test.
+Exécuter `junit.textui.TestRunner ma.dental_ops.FacturationRepositoryIT` avec
+un dossier de configuration dédié en premier dans le classpath, puis
+`target/test-classes`, `target/classes`, JUnit et le pilote MySQL.
+Les cas couvrent 400 + 450 = 850 MAD, l'instantané des prix, la concurrence,
+le rollback de séquence, les droits, l'annulation et la réimpression.
+
 ## Depannage
+### Consultations médicales (US-08)
+
+Sur une base existante, exécuter une seule fois la migration
+`database/migrations/V5__consultation_statut.sql` dans la base de l'application.
+Les nouvelles installations utilisent directement le schéma actualisé.
+Les consultations antérieures reçoivent le statut `EN_COURS`.
+
+Ajouter cette ligne à votre `application.properties` local après la mise à jour.
+
+```properties
+service.consultation=ma.dental_ops.service.implementation.ConsultationServiceImpl
+```
+
+Se connecter comme médecin, ouvrir **Consultations médicales**, saisir un numéro
+de dossier et charger son historique. Pour créer une consultation, saisir aussi
+un numéro de RDV appartenant au patient de ce dossier. Sélectionner la consultation,
+saisir puis enregistrer l'observation. Le bouton **Clôturer (VALIDEE)** rend
+la consultation définitivement non modifiable. Le menu et les opérations
+cliniques sont réservés au médecin.
+
+Les tests JDBC `ConsultationRepositoryIT` exigent une base jetable nommée
+`consultation_us08_test` et recréent uniquement leurs trois tables de test.
+Pour les lancer, placer un `application.properties` dédié en premier dans le
+classpath, suivi de `target/test-classes`, `target/classes`, JUnit et du pilote
+MySQL, puis exécuter `junit.textui.TestRunner ma.dental_ops.ConsultationRepositoryIT`.
+
 
 - **"Impossible de se connecter a la base de donnees"** : verifiez que le conteneur `mysql` tourne
   (`docker compose ps`) et qu'aucun autre service n'occupe deja le port `3307`.

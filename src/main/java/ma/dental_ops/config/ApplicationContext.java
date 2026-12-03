@@ -1,6 +1,8 @@
 package ma.dental_ops.config;
 
 import ma.dental_ops.repository.api.ChargeRepository;
+import ma.dental_ops.repository.api.FactureDAO;
+import ma.dental_ops.service.api.FacturationService;
 import ma.dental_ops.repository.api.ConsultationRepository;
 import ma.dental_ops.repository.api.DossierMedicalRepository;
 import ma.dental_ops.repository.api.FileAttenteRepository;
@@ -8,6 +10,7 @@ import ma.dental_ops.repository.api.PatientRepository;
 import ma.dental_ops.repository.api.RendezVousRepository;
 import ma.dental_ops.repository.api.UtilisateurRepository;
 import ma.dental_ops.service.api.AuthService;
+import ma.dental_ops.service.api.ConsultationService;
 import ma.dental_ops.service.api.ChargeService;
 import ma.dental_ops.service.api.DashboardService;
 import ma.dental_ops.service.api.FileAttenteService;
@@ -24,7 +27,7 @@ import java.util.Properties;
 /**
  * Contexte IoC minimal de DentalSoft.
  *
- * <p>Les classes concretes proviennent de application.properties. Le contexte
+ * <p>Les classes concrete proviennent deapplication.properties. Le contexte
  * les cree par Reflection et injecte leurs dependances par constructeur.</p>
  */
 public final class ApplicationContext {
@@ -84,10 +87,18 @@ public final class ApplicationContext {
         register(RendezVousRepository.class, rendezVousRepository);
         register(ConsultationRepository.class, consultationRepository);
         register(ChargeRepository.class, chargeRepository);
+        FactureDAO factureDAO = create("repository.facture", FactureDAO.class,
+                new Class<?>[]{});
+        register(FactureDAO.class, factureDAO);
+        register(FacturationService.class, create("service.facturation", FacturationService.class,
+                new Class<?>[]{FactureDAO.class, JdbcConnectionFactory.class}, factureDAO, connectionFactory));
 
         register(AuthService.class, create(
                 "service.auth", AuthService.class,
                 new Class<?>[]{UtilisateurRepository.class}, utilisateurRepository));
+        register(ConsultationService.class, create(
+                "service.consultation", ConsultationService.class,
+                new Class<?>[]{ConsultationRepository.class}, consultationRepository));
         register(UtilisateurService.class, create(
                 "service.utilisateur", UtilisateurService.class,
                 new Class<?>[]{UtilisateurRepository.class}, utilisateurRepository));
