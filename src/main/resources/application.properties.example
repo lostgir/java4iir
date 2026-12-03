@@ -42,3 +42,9 @@ controller.patient=ma.dental_ops.ui.controller.PatientController
 controller.utilisateur=ma.dental_ops.ui.controller.UtilisateurController
 controller.dashboard=ma.dental_ops.ui.controller.DashboardController
 controller.gestionComptes=ma.dental_ops.ui.controller.GestionComptesController
+
+# Facturation : contrats de génération et de lecture caisse distincts.
+repository.factureDAO=ma.dental_ops.repository.jdbcMySql.FactureDAOImpl
+repository.facture=ma.dental_ops.repository.jdbcMySql.FactureRepositoryImpl
+service.facturation=ma.dental_ops.service.implementation.FacturationServiceImpl
+service.consultation=ma.dental_ops.service.implementation.ConsultationServiceImpl

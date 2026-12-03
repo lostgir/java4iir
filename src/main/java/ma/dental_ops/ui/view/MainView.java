@@ -1,6 +1,11 @@
 package ma.dental_ops.ui.view;
 
 import ma.dental_ops.domain.Utilisateur;
+import ma.dental_ops.service.api.ConsultationService;
+import ma.dental_ops.service.api.FacturationService;
+import ma.dental_ops.ui.controller.ActeController;
+import ma.dental_ops.ui.controller.OrdonnanceController;
+import ma.dental_ops.ui.controller.CertificatMedicalController;
 import ma.dental_ops.common.enums.Droit;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.config.ApplicationContext;
@@ -76,9 +81,7 @@ public class MainView extends JFrame {
         boolean patients = session.peut(Droit.GERER_PATIENTS);
         boolean profil = utilisateurConnecte != null && session.peut(Droit.GERER_PROFIL);
         boolean rendezVous = session.peut(Droit.GERER_AGENDA);
-        int nombreBoutons = Math.max(1, (dashboard ? 1 : 0) + (charges ? 1 : 0) + (fileAttente ? 1 : 0)
-                + (patients ? 1 : 0) + (rendezVous ? 1 : 0) + (profil ? 1 : 0) + (onLogout != null ? 1 : 0));
-        JPanel boutons = new JPanel(new GridLayout(nombreBoutons, 1, 15, 15));
+        JPanel boutons = new JPanel(new GridLayout(0, 1, 10, 10));
         boutons.setBackground(Color.WHITE);
 
         if (dashboard) {
@@ -137,6 +140,28 @@ public class MainView extends JFrame {
                     context.getBean(UtilisateurController.class), p -> this.utilisateurConnecte = p).setVisible(true));
             boutons.add(btnProfil);
         }
+        if (session.peut(Droit.GERER_REFERENTIELS)) {
+            JButton bouton = new JButton("Référentiel des actes");
+            styliserBouton(bouton);
+            bouton.addActionListener(e -> new ActeView(context.getBean(ActeController.class)).setVisible(true));
+            boutons.add(bouton);
+        }
+        if (session.peut(Droit.GERER_DOCUMENTS_MEDICAUX)) {
+            JButton ordonnances = new JButton("Ordonnances");
+            styliserBouton(ordonnances);
+            ordonnances.addActionListener(e -> new OrdonnanceView(context.getBean(OrdonnanceController.class)).setVisible(true));
+            boutons.add(ordonnances);
+            JButton certificats = new JButton("Certificats médicaux");
+            styliserBouton(certificats);
+            certificats.addActionListener(e -> new CertificatMedicalView(context.getBean(CertificatMedicalController.class)).setVisible(true));
+            boutons.add(certificats);
+        }
+        if (session.peut(Droit.GERER_UTILISATEURS)) {
+            JButton comptes = new JButton("Comptes et paramètres du cabinet");
+            styliserBouton(comptes);
+            comptes.addActionListener(e -> new ComptesView(context.getBean(GestionComptesController.class)).setVisible(true));
+            boutons.add(comptes);
+        }
         if (onLogout != null) {
             JButton btnLogout = new JButton("Se déconnecter");
             styliserBouton(btnLogout);
@@ -148,7 +173,7 @@ public class MainView extends JFrame {
         }
 
         principal.add(entete, BorderLayout.NORTH);
-        principal.add(boutons, BorderLayout.CENTER);
+        principal.add(new JScrollPane(boutons), BorderLayout.CENTER);
         add(principal);
     }
 

@@ -47,10 +47,10 @@ public class FacturationServiceTest extends TestCase {
         refuser(() -> service.annuler(1L, "erreur"));
     }
 
-    public void testAdministrateurEtSessionFermeeSansLectureFinanciere() {
+    public void testRoleAbsentEtSessionFermeeSansLectureFinanciere() {
         FacturationServiceImpl service = serviceSansAccesDAO();
         Session.getInstance().connecter(Utilisateur.builder()
-                .statutUtilisateur(StatutUtilisateur.ADMINISTRATEUR).build());
+                .statutUtilisateur(null).build());
         refuser(service::lister);
         refuser(() -> service.consulter(1L));
         refuser(service::consultationsValidees);

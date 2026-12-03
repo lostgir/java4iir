@@ -3,6 +3,7 @@ package ma.dental_ops;
 import junit.framework.TestCase;
 import ma.dental_ops.domain.DossierMedical;
 import ma.dental_ops.domain.Patient;
+import ma.dental_ops.dto.PatientRequestDTO;
 import ma.dental_ops.repository.api.DossierMedicalRepository;
 import ma.dental_ops.repository.api.PatientRepository;
 import ma.dental_ops.service.implementation.PatientServiceImpl;
@@ -62,7 +63,10 @@ public class PatientServiceTransactionTest extends TestCase {
                 repository(DossierMedicalRepository.class, false),
                 transactionManager);
 
-        Patient cree = service.creerPatientAvecDossier(Patient.builder().nom("Alami").build(), 2L);
+        var reponse = service.creerPatientAvecDossier(PatientRequestDTO.builder()
+                .nom("Alami").prenom("Test").medecinId(2L).build());
+        assertTrue(reponse.message(), reponse.succes());
+        var cree = reponse.data();
 
         assertEquals(Long.valueOf(12L), cree.getId());
         assertEquals(1, transactions);
@@ -77,12 +81,14 @@ public class PatientServiceTransactionTest extends TestCase {
                 repository(DossierMedicalRepository.class, true),
                 transactionManager);
 
-        try {
-            service.creerPatientAvecDossier(Patient.builder().nom("Alami").build(), 2L);
-            fail("L'échec du dossier doit annuler la création");
-        } catch (IllegalStateException attendue) {
-            // Le TransactionManager reçoit l'erreur et fait le rollback.
-            assertEquals("Insertion du dossier refusée", attendue.getMessage());
-        }
+        var reponse = service.creerPatientAvecDossier(PatientRequestDTO.builder()
+                .nom("Alami").prenom("Test").medecinId(2L).build());
+        assertFalse(reponse.succes());
+        assertNull(reponse.data());
+        assertEquals("Insertion du dossier refusée", reponse.message());
+        // Les deux DAO ont utilisé la même transaction ; l'erreur est remontée au gestionnaire.
+        assertEquals(1, transactions);
+        assertEquals(2, connexionsUtilisees.size());
+
     }
 }

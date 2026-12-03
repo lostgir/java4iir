@@ -57,8 +57,8 @@ public class CaisseServiceTest extends TestCase {
         assertTrue(service.getSituationFinanciere(1L).succes());
     }
 
-    public void testAdministrateurRefuse() {
-        connecter(StatutUtilisateur.ADMINISTRATEUR);
+    public void testRoleAbsentRefuse() {
+        connecter(null);
         ResponseDTO<SituationFinanciereDTO> reponse = service.getSituationFinanciere(1L);
         assertFalse(reponse.succes());
         assertEquals(Session.MESSAGE_DROIT_REFUSE, reponse.message());

@@ -64,51 +64,15 @@ public class PatientServiceImpl implements PatientService {
 
     // Création du patient et du dossier dans une seule transaction : tout ou rien (BNF-03)
     private Patient enregistrerAvecDossier(Patient patient, Long medecinId) {
-
-        try (Connection connection =
-                     connectionFactory.createConnection()) {
-
-            // Début de la transaction
-            connection.setAutoCommit(false);
-
-            try {
-                // 1. Création du patient
-                Patient patientSauve =
-                        patientRepository.save(patient, connection);
-
-                // 2. Création du dossier médical
-                DossierMedical dossier = DossierMedical.builder()
-                        .patientId(patientSauve.getId())
-                        .medecinId(medecinId)
-                        .build();
-
-                dossierRepository.save(dossier, connection);
-
-                // Les deux opérations ont réussi
-                connection.commit();
-
-                return patientSauve;
-
-            } catch (Exception e) {
-
-                // Annulation des deux opérations
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackException) {
-                    e.addSuppressed(rollbackException);
-                }
-
-                throw new RuntimeException(
-                        "Échec de la création du patient et de son dossier médical",
-                        e
-                );
-            }
-
-        } catch (SQLException e) {
-            throw new RuntimeException(
-                    "Erreur de connexion à la base de données", e
-            );
-        }
+        return transactionManager.executeInTransaction(connection -> {
+            Patient patientSauve = patientRepository.save(patient, connection);
+            DossierMedical dossier = DossierMedical.builder()
+                    .patientId(patientSauve.getId())
+                    .medecinId(medecinId)
+                    .build();
+            dossierRepository.save(dossier, connection);
+            return patientSauve;
+        });
     }
 
     @Override
