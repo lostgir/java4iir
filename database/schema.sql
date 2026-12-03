@@ -88,6 +88,23 @@ CREATE TABLE IF NOT EXISTS dossier_medical (
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =====================================================
+-- ANTECEDENTS MEDICAUX (US-07)
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS antecedent_medical (
+    id_antecedent BIGINT AUTO_INCREMENT PRIMARY KEY,
+    dossier_id BIGINT NOT NULL,
+    type_antecedent VARCHAR(100) NOT NULL,
+    description TEXT NOT NULL,
+    date_debut DATE,
+    observations TEXT,
+    date_enregistrement TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_antecedent_dossier
+        FOREIGN KEY (dossier_id)
+        REFERENCES dossier_medical(id_dossier)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- =====================================================
 -- 6. RENDEZ-VOUS
 -- =====================================================
 

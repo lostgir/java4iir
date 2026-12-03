@@ -137,7 +137,7 @@ VALUES
 -- 12. ORDONNANCES
 -- =====================================================
 
-INSERT INTO ordonnance (consultation_id, date_creation)
+INSERT INTO ordonnance (consultation_id, date_ordonnance)
 VALUES
     (1, CURRENT_DATE),
     (2, CURRENT_DATE);
@@ -160,18 +160,18 @@ INSERT INTO facture
 (patient_id, date_facture, montant_total, statut)
 VALUES
     (1, CURRENT_DATE, 450.00, 'PAYEE'),
-    (2, CURRENT_DATE, 400.00, 'NON_PAYEE');
+ (2, CURRENT_DATE, 400.00, 'EN_ATTENTE');
 
 -- =====================================================
 -- 15. DETAIL_FACTURE
 -- =====================================================
 
 INSERT INTO detail_facture
-(facture_id, acte_id, quantite, prix_unitaire)
+(facture_id, designation, quantite, prix_unitaire)
 VALUES
-    (1, 1, 1, 300.00),
-    (1, 3, 1, 150.00),
-    (2, 4, 1, 400.00);
+(1, 'Détartrage', 1, 300.00),
+(1, 'Consultation', 1, 150.00),
+(2, 'Soin carie', 1, 400.00);
 
 -- =====================================================
 -- 16. PAIEMENTS

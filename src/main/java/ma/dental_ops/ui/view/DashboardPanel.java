@@ -1,9 +1,22 @@
 
 package ma.dental_ops.ui.view;
 
-import ma.dental_ops.service.api.DashboardService;
 import ma.dental_ops.service.implementation.DashboardServiceImpl;
 import ma.dental_ops.ui.controller.DashboardController;
+
+import ma.dental_ops.repository.jdbcMySql.ActeRepositoryImpl;
+import ma.dental_ops.repository.jdbcMySql.OrdonnanceRepositoryImpl;
+import ma.dental_ops.repository.jdbcMySql.OrdonnanceMedicamentRepositoryImpl;
+import ma.dental_ops.repository.jdbcMySql.MedicamentRepositoryImpl;
+import ma.dental_ops.repository.jdbcMySql.CertificatMedicalRepositoryImpl;
+
+import ma.dental_ops.service.implementation.ActeServiceImpl;
+import ma.dental_ops.service.implementation.OrdonnanceServiceImpl;
+import ma.dental_ops.service.implementation.CertificatMedicalServiceImpl;
+
+import ma.dental_ops.ui.controller.ActeController;
+import ma.dental_ops.ui.controller.OrdonnanceController;
+import ma.dental_ops.ui.controller.CertificatMedicalController;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -39,6 +52,7 @@ public class DashboardPanel extends JPanel {
         chargerStatistiques();
     }
 
+    // Construction de l'interface
     private void construireInterface() {
 
         // En-tête
@@ -103,22 +117,32 @@ public class DashboardPanel extends JPanel {
         content.add(statistics);
         content.add(Box.createVerticalStrut(25));
 
-        // Activité récente
-        JPanel activity = createSection("Activité récente");
+        // Accès rapide aux fonctionnalités
+        JPanel activity = createSection("Gestion médicale");
 
-        JLabel activityMessage = new JLabel(
-                "Les statistiques sont calculées à partir des données enregistrées."
-        );
-        activityMessage.setFont(new Font("SansSerif", Font.PLAIN, 14));
-        activityMessage.setForeground(Color.GRAY);
+        JPanel boutons = new JPanel(new GridLayout(1, 3, 15, 15));
+        boutons.setOpaque(false);
 
-        activity.add(activityMessage, BorderLayout.CENTER);
+        JButton btnActes = creerBouton("Gestion des actes");
+        JButton btnOrdonnances = creerBouton("Gestion des ordonnances");
+        JButton btnCertificats = creerBouton("Certificats médicaux");
+
+        btnActes.addActionListener(e -> ouvrirActes());
+        btnOrdonnances.addActionListener(e -> ouvrirOrdonnances());
+        btnCertificats.addActionListener(e -> ouvrirCertificats());
+
+        boutons.add(btnActes);
+        boutons.add(btnOrdonnances);
+        boutons.add(btnCertificats);
+
+        activity.add(boutons, BorderLayout.CENTER);
 
         content.add(activity);
 
         add(content, BorderLayout.CENTER);
     }
 
+    // Création des cartes statistiques
     private JPanel createStatCard(
             String title,
             JLabel valueLabel,
@@ -155,6 +179,7 @@ public class DashboardPanel extends JPanel {
         return card;
     }
 
+    // Création d'une section
     private JPanel createSection(String title) {
 
         JPanel section = new JPanel(new BorderLayout(10, 15));
@@ -176,6 +201,7 @@ public class DashboardPanel extends JPanel {
         return section;
     }
 
+    // Chargement des statistiques
     private void chargerStatistiques() {
 
         try {
@@ -206,7 +232,9 @@ public class DashboardPanel extends JPanel {
             consultationsValue.setText(String.valueOf(consultations));
 
         } catch (RuntimeException e) {
+
             e.printStackTrace();
+
             rendezVousJourValue.setText("!");
             rendezVousMoisValue.setText("!");
             patientsRecusValue.setText("!");
@@ -225,5 +253,72 @@ public class DashboardPanel extends JPanel {
                     JOptionPane.ERROR_MESSAGE
             );
         }
+    }
+
+    // Création des boutons
+    private JButton creerBouton(String texte) {
+
+        JButton bouton = new JButton(texte);
+
+        bouton.setFont(new Font("SansSerif", Font.BOLD, 14));
+        bouton.setBackground(turquoise);
+        bouton.setForeground(Color.WHITE);
+        bouton.setFocusPainted(false);
+        bouton.setPreferredSize(new Dimension(200, 55));
+
+        return bouton;
+    }
+
+    // US-09 : Gestion des actes
+    private void ouvrirActes() {
+
+        ActeRepositoryImpl repository = new ActeRepositoryImpl();
+
+        ActeServiceImpl service = new ActeServiceImpl(repository);
+
+        ActeController controller = new ActeController(service);
+
+        new ActeView(controller).setVisible(true);
+    }
+
+    // US-10 : Gestion des ordonnances
+    private void ouvrirOrdonnances() {
+
+        OrdonnanceRepositoryImpl ordonnanceRepo =
+                new OrdonnanceRepositoryImpl();
+
+        OrdonnanceMedicamentRepositoryImpl ligneRepo =
+                new OrdonnanceMedicamentRepositoryImpl();
+
+        MedicamentRepositoryImpl medicamentRepo =
+                new MedicamentRepositoryImpl();
+
+        OrdonnanceServiceImpl service = new OrdonnanceServiceImpl(
+                ordonnanceRepo,
+                ligneRepo,
+                medicamentRepo
+        );
+
+        OrdonnanceController controller = new OrdonnanceController(
+                service,
+                medicamentRepo
+        );
+
+        new OrdonnanceView(controller).setVisible(true);
+    }
+
+    // US-11 : Certificats médicaux
+    private void ouvrirCertificats() {
+
+        CertificatMedicalRepositoryImpl repository =
+                new CertificatMedicalRepositoryImpl();
+
+        CertificatMedicalServiceImpl service =
+                new CertificatMedicalServiceImpl(repository);
+
+        CertificatMedicalController controller =
+                new CertificatMedicalController(service);
+
+        new CertificatMedicalView(controller).setVisible(true);
     }
 }
