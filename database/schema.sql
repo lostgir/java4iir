@@ -117,6 +117,7 @@ CREATE TABLE IF NOT EXISTS consultation (
                                             rendez_vous_id BIGINT NOT NULL UNIQUE,
                                             date_consultation DATE NOT NULL,
                                             observations TEXT,
+                                            statut ENUM('EN_COURS', 'VALIDEE') NOT NULL DEFAULT 'EN_COURS',
                                             CONSTRAINT fk_consultation_rdv
                                             FOREIGN KEY (rendez_vous_id)
     REFERENCES rendez_vous(id_rendez_vous),
@@ -233,8 +234,13 @@ CREATE TABLE IF NOT EXISTS facture (
                                        consultation_id BIGINT,
                                        date_facture DATE NOT NULL,
                                        montant_total DECIMAL(10,2) NOT NULL,
-    statut ENUM('EN_ATTENTE','PAYEE','ANNULEE')
+                                       numero VARCHAR(14) NOT NULL UNIQUE,
+                                       patient_nom VARCHAR(255) NOT NULL,
+                                       motif_annulation VARCHAR(500),
+                                       date_validation DATETIME,
+    statut ENUM('EN_ATTENTE','VALIDEE','PAYEE','ANNULEE')
     NOT NULL DEFAULT 'EN_ATTENTE',
+    UNIQUE KEY uk_facture_consultation (consultation_id),
     CONSTRAINT fk_facture_patient
     FOREIGN KEY (patient_id)
     REFERENCES patient(id_patient),
@@ -252,8 +258,10 @@ CREATE TABLE IF NOT EXISTS detail_facture (
                                               id_detail BIGINT AUTO_INCREMENT PRIMARY KEY,
                                               facture_id BIGINT NOT NULL,
                                               designation VARCHAR(200) NOT NULL,
+                                              intervention_id BIGINT NULL,
     quantite INT NOT NULL DEFAULT 1,
     prix_unitaire DECIMAL(10,2) NOT NULL,
+    UNIQUE KEY uk_facture_intervention (facture_id, intervention_id),
     CONSTRAINT fk_detail_facture
     FOREIGN KEY (facture_id)
     REFERENCES facture(id_facture),
@@ -342,3 +350,76 @@ CREATE TABLE IF NOT EXISTS historique_action (
 -- =====================================================
 -- FIN DU SCHEMA : 20 TABLES
 -- =====================================================
+
+CREATE TABLE IF NOT EXISTS facture_sequence (
+    annee INT PRIMARY KEY,
+    dernier_numero INT NOT NULL DEFAULT 0,
+    CONSTRAINT chk_sequence_facture CHECK (dernier_numero BETWEEN 0 AND 99999)
+) ENGINE=InnoDB;
+
+-- PV-07 : les contrôles applicatifs sont dans FacturationService.
+-- Les verrous sur la facture sérialisent aussi annulation et encaissement.
+DELIMITER $$
+CREATE TRIGGER facture_figee BEFORE UPDATE ON facture FOR EACH ROW
+BEGIN
+    IF OLD.statut IN ('VALIDEE','PAYEE','ANNULEE') AND (
+        NOT (NEW.numero <=> OLD.numero) OR NOT (NEW.patient_id <=> OLD.patient_id)
+        OR NOT (NEW.patient_nom <=> OLD.patient_nom) OR NOT (NEW.consultation_id <=> OLD.consultation_id)
+        OR NOT (NEW.date_facture <=> OLD.date_facture) OR NOT (NEW.montant_total <=> OLD.montant_total)
+        OR NOT (NEW.date_validation <=> OLD.date_validation)) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Les montants et informations de la facture sont figes';
+    END IF;
+    IF OLD.statut = 'ANNULEE' OR (OLD.statut = 'PAYEE' AND NEW.statut <> 'PAYEE')
+       OR (OLD.statut = 'VALIDEE' AND NEW.statut = 'EN_ATTENTE') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Transition de statut de facture interdite';
+    END IF;
+    IF NEW.statut = 'ANNULEE' AND EXISTS (
+        SELECT 1 FROM paiement WHERE facture_id = OLD.id_facture AND statut = 'PAYE') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Annulation impossible avec paiement';
+    END IF;
+END$$
+CREATE TRIGGER facture_ligne_insert BEFORE INSERT ON detail_facture FOR EACH ROW
+BEGIN
+    DECLARE etat VARCHAR(20);
+    SELECT statut INTO etat FROM facture WHERE id_facture = NEW.facture_id FOR UPDATE;
+    IF etat <> 'EN_ATTENTE' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Les lignes de cette facture sont figees';
+    END IF;
+END$$
+CREATE TRIGGER facture_ligne_update BEFORE UPDATE ON detail_facture FOR EACH ROW
+BEGIN
+    DECLARE etat VARCHAR(20);
+    SELECT statut INTO etat FROM facture WHERE id_facture = OLD.facture_id FOR UPDATE;
+    IF etat <> 'EN_ATTENTE' OR NEW.facture_id <> OLD.facture_id THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Les lignes de cette facture sont figees';
+    END IF;
+END$$
+CREATE TRIGGER facture_ligne_delete BEFORE DELETE ON detail_facture FOR EACH ROW
+BEGIN
+    DECLARE etat VARCHAR(20);
+    SELECT statut INTO etat FROM facture WHERE id_facture = OLD.facture_id FOR UPDATE;
+    IF etat <> 'EN_ATTENTE' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Les lignes de cette facture sont figees';
+    END IF;
+END$$
+CREATE TRIGGER facture_paiement_insert BEFORE INSERT ON paiement FOR EACH ROW
+BEGIN
+    DECLARE etat VARCHAR(20);
+    IF NEW.facture_id IS NOT NULL THEN
+        SELECT statut INTO etat FROM facture WHERE id_facture = NEW.facture_id FOR UPDATE;
+        IF etat = 'ANNULEE' AND NEW.statut = 'PAYE' THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Paiement refuse sur facture annulee';
+        END IF;
+    END IF;
+END$$
+CREATE TRIGGER facture_paiement_update BEFORE UPDATE ON paiement FOR EACH ROW
+BEGIN
+    DECLARE etat VARCHAR(20);
+    IF NEW.facture_id IS NOT NULL THEN
+        SELECT statut INTO etat FROM facture WHERE id_facture = NEW.facture_id FOR UPDATE;
+        IF etat = 'ANNULEE' AND NEW.statut = 'PAYE' THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Paiement refuse sur facture annulee';
+        END IF;
+    END IF;
+END$$
+DELIMITER ;

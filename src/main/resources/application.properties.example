@@ -20,3 +20,6 @@ service.patient=ma.dental_ops.service.implementation.PatientServiceImpl
 service.fileAttente=ma.dental_ops.service.implementation.FileAttenteServiceImpl
 service.dashboard=ma.dental_ops.service.implementation.DashboardServiceImpl
 service.charge=ma.dental_ops.service.implementation.ChargeServiceImpl
+service.consultation=ma.dental_ops.service.implementation.ConsultationServiceImpl
+repository.facture=ma.dental_ops.repository.jdbcMySql.FactureDAOImpl
+service.facturation=ma.dental_ops.service.implementation.FacturationServiceImpl
