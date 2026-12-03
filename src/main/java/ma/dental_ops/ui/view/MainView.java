@@ -6,9 +6,6 @@ import ma.dental_ops.common.security.Session;
 import ma.dental_ops.config.ApplicationContext;
 import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ChargeService;
-import ma.dental_ops.service.api.ConsultationService;
-import ma.dental_ops.service.api.FacturationService;
-import ma.dental_ops.service.api.DashboardService;
 import ma.dental_ops.service.api.FileAttenteService;
 import ma.dental_ops.service.api.PatientService;
 import ma.dental_ops.service.api.RendezVousService;
@@ -16,6 +13,8 @@ import ma.dental_ops.service.api.UtilisateurService;
 import ma.dental_ops.ui.controller.CaisseController;
 import ma.dental_ops.ui.controller.ChargeController;
 import ma.dental_ops.ui.controller.DashboardController;
+import ma.dental_ops.ui.controller.GestionComptesController;
+import ma.dental_ops.ui.view.comptes.ComptesView;
 import ma.dental_ops.ui.controller.PatientController;
 import ma.dental_ops.ui.controller.RendezVousController;
 import ma.dental_ops.ui.controller.UtilisateurController;
@@ -135,7 +134,7 @@ public class MainView extends JFrame {
             JButton btnProfil = new JButton("Mon profil");
             styliserBouton(btnProfil);
             btnProfil.addActionListener(e -> new MonProfilView(this, this.utilisateurConnecte,
-                    new UtilisateurController(context.getBean(UtilisateurService.class)), p -> this.utilisateurConnecte = p).setVisible(true));
+                    context.getBean(UtilisateurController.class), p -> this.utilisateurConnecte = p).setVisible(true));
             boutons.add(btnProfil);
         }
         if (onLogout != null) {
@@ -175,7 +174,7 @@ public class MainView extends JFrame {
     }
 
     private void ouvrirDashboard() {
-        DashboardController controller = new DashboardController(context.getBean(DashboardService.class));
+        DashboardController controller = context.getBean(DashboardController.class);
         DashboardView view = new DashboardView(controller, this::creerFileAttente);
         view.setVisible(true);
     }

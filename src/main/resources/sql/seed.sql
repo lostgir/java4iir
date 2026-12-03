@@ -9,17 +9,13 @@ SET FOREIGN_KEY_CHECKS = 0;
 INSERT INTO utilisateur
 (nom_utilisateur, prenom_utilisateur, email, login, mot_de_passe, statut_utilisateur)
 VALUES
-    ('Admin', 'DentalSoft', 'admin@dentalsoft.ma', 'admin',
-     '$2a$10$WTo245QrLfKiAlJwIEIQ7eM2WkiSvcCSeopOgBVJvIblfx/7Vf.Yq',
-     'ADMINISTRATEUR'),
+    ('Rachki', 'Hiba', 'medecin@dentalsoft.ma', 'medecin',
+     '$2a$10$O.SZCv1ipRCq.4B9wSemc.ZE9IF6YnLGBCdkT/JFq1DTkxLGvHiiC',
+     'MEDECIN'),
 
     ('Hajari', 'Ihssan', 'secretaire@dentalsoft.ma', 'secretaire',
      '$2a$10$hBdXYedWyswpvbSwN.hYCu1trjSZPoXCLfqZjfflbvzvHNVjXdIry',
-     'SECRETAIRE'),
-
-    ('Rachki', 'Hiba', 'medecin@dentalsoft.ma', 'medecin',
-     '$2a$10$O.SZCv1ipRCq.4B9wSemc.ZE9IF6YnLGBCdkT/JFq1DTkxLGvHiiC',
-     'MEDECIN');
+     'SECRETAIRE');
 
 INSERT INTO utilisateur (nom_utilisateur, prenom_utilisateur, email, login, mot_de_passe, statut_utilisateur, actif)
 VALUES ('Test', 'Inactif', 'inactif@dentalsoft.ma', 'inactif', '$2a$10$wBaVoy3rLTPAc.2H039ib.mXhccfgjfJI45AIVgbkXIE2OLdbrmHi', 'SECRETAIRE', FALSE);
@@ -140,7 +136,7 @@ VALUES
 -- 12. ORDONNANCES
 -- =====================================================
 
-INSERT INTO ordonnance (consultation_id, date_ordonnance)
+INSERT INTO ordonnance (consultation_id, date_creation)
 VALUES
     (1, CURRENT_DATE),
     (2, CURRENT_DATE);
@@ -160,26 +156,21 @@ VALUES
 -- =====================================================
 
 INSERT INTO facture
-(patient_id, consultation_id, patient_nom, numero, date_facture, montant_total, statut)
+(patient_id, date_facture, montant_total, statut)
 VALUES
-    (1, 1, 'Alami Youssef', CONCAT('FAC-', YEAR(CURRENT_DATE), '-00001'), CURRENT_DATE, 450.00, 'EN_ATTENTE'),
-    (2, 2, 'Bennani Sara', CONCAT('FAC-', YEAR(CURRENT_DATE), '-00002'), CURRENT_DATE, 400.00, 'EN_ATTENTE');
-
-INSERT INTO facture_sequence (annee, dernier_numero) VALUES (YEAR(CURRENT_DATE), 2);
+    (1, CURRENT_DATE, 450.00, 'PAYEE'),
+    (2, CURRENT_DATE, 400.00, 'NON_PAYEE');
 
 -- =====================================================
 -- 15. DETAIL_FACTURE
 -- =====================================================
 
 INSERT INTO detail_facture
-(facture_id, designation, quantite, prix_unitaire)
+(facture_id, acte_id, quantite, prix_unitaire)
 VALUES
-    (1, 'Détartrage', 1, 300.00),
-    (1, 'Consultation', 1, 150.00),
-    (2, 'Soin carie', 1, 400.00);
-
-UPDATE consultation SET statut = 'VALIDEE' WHERE id_consultation IN (1, 2);
-UPDATE facture SET statut = 'VALIDEE', date_validation = CURRENT_TIMESTAMP WHERE id_facture IN (1, 2);
+    (1, 1, 1, 300.00),
+    (1, 3, 1, 150.00),
+    (2, 4, 1, 400.00);
 
 -- =====================================================
 -- 16. PAIEMENTS
@@ -190,8 +181,6 @@ INSERT INTO paiement
 VALUES
     (1, 450.00, CURRENT_DATE, 'ESPECES', 'PAYE'),
     (2, 200.00, CURRENT_DATE, 'CARTE', 'PAYE');
-
-UPDATE facture SET statut = 'PAYEE' WHERE id_facture = 1;
 
 -- =====================================================
 -- 17. ALLERGIES
@@ -222,7 +211,7 @@ INSERT INTO notification
 VALUES
     (1, 'Bienvenue', 'Bienvenue sur DentalSoft', CURRENT_TIMESTAMP, FALSE),
     (2, 'Nouveau rendez-vous', 'Un nouveau rendez-vous a été enregistré', CURRENT_TIMESTAMP, FALSE),
-    (3, 'Nouvelle consultation', 'Une consultation est planifiée', CURRENT_TIMESTAMP, FALSE);
+    (1, 'Nouvelle consultation', 'Une consultation est planifiée', CURRENT_TIMESTAMP, FALSE);
 
 -- =====================================================
 -- 20. HISTORIQUE_ACTION
@@ -231,9 +220,15 @@ VALUES
 INSERT INTO historique_action
 (utilisateur_id, action, description, date_action)
 VALUES
-    (1, 'CREATION', 'Création du compte administrateur', CURRENT_TIMESTAMP),
-    (2, 'CREATION', 'Création du compte secrétaire', CURRENT_TIMESTAMP),
-    (3, 'CREATION', 'Création du compte médecin', CURRENT_TIMESTAMP);
+    (1, 'CREATION', 'Création du compte médecin', CURRENT_TIMESTAMP),
+    (2, 'CREATION', 'Création du compte secrétaire', CURRENT_TIMESTAMP);
+
+-- =====================================================
+-- 21. CABINET (parametres par defaut, modifiables par le medecin)
+-- =====================================================
+
+INSERT INTO cabinet (id_cabinet, nom, adresse, telephone, email)
+VALUES (1, 'Cabinet dentaire DentalSoft', 'Rabat', '0537000000', 'contact@dentalsoft.ma');
 
 SET FOREIGN_KEY_CHECKS = 1;
 

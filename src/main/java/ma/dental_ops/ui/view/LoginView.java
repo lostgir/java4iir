@@ -67,8 +67,8 @@ public class LoginView extends JFrame {
         subtitle.setFont(Theme.FONT_SUBTITLE);
         subtitle.setForeground(Theme.TEXT_SUBTITLE);
 
-        JLabel emailLabel = sectionLabel("Adresse e-mail");
-        emailField = new InputField(new MailIcon(18, Theme.TEXT_MUTED), "votre@exemple.com", false);
+        JLabel emailLabel = sectionLabel("Identifiant ou adresse e-mail");
+        emailField = new InputField(new MailIcon(18, Theme.TEXT_MUTED), "identifiant ou votre@exemple.com", false);
 
         JLabel passwordLabel = sectionLabel("Mot de passe");
         passwordField = new InputField(new LockIcon(18, Theme.TEXT_MUTED), "••••••••", true);
@@ -134,8 +134,14 @@ public class LoginView extends JFrame {
         return label;
     }
 
-    public String getEmail() {
+    /** Identifiant saisi : le login ou l'adresse e-mail, sans espaces autour. */
+    public String getIdentifiant() {
         return emailField.getText().trim();
+    }
+
+    /** Conservé pour compatibilité : même valeur que {@link #getIdentifiant()}. */
+    public String getEmail() {
+        return getIdentifiant();
     }
 
     public String getPassword() {
@@ -160,5 +166,29 @@ public class LoginView extends JFrame {
 
     public void clearError() {
         errorLabel.setText(" ");
+    }
+
+    /** Touche Entrée dans un des deux champs = clic sur « Se connecter ». */
+    public void onSubmit(Runnable action) {
+        loginButton.addActionListener(e -> action.run());
+        emailField.getField().addActionListener(e -> action.run());
+        passwordField.getField().addActionListener(e -> action.run());
+    }
+
+    /** Pendant la vérification : bouton et champs désactivés (pas de double envoi). */
+    public void setChargement(boolean enCours) {
+        loginButton.setEnabled(!enCours);
+        loginButton.setText(enCours ? "Connexion…" : "Se connecter");
+        emailField.getField().setEnabled(!enCours);
+        passwordField.getField().setEnabled(!enCours);
+    }
+
+    /** Place le curseur dans le champ à corriger. */
+    public void focusIdentifiant() {
+        emailField.getField().requestFocusInWindow();
+    }
+
+    public void focusMotDePasse() {
+        passwordField.getField().requestFocusInWindow();
     }
 }

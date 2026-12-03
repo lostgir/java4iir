@@ -20,6 +20,19 @@ public class UtilisateurServiceImpl implements UtilisateurService {
     }
 
     @Override
+    public Utilisateur findByLogin(String login) {
+        if (login == null || login.isBlank()) {
+            return null;
+        }
+        return utilisateurRepository.findByLogin(login.trim());
+    }
+
+    @Override
+    public Utilisateur findByLoginOrEmail(String identifiant) {
+        return utilisateurRepository.findByLoginOrEmail(identifiant);
+    }
+
+    @Override
     public Utilisateur updateProfile(Long utilisateurId, String nom, String prenom, String telephone) {
         if (utilisateurId == null) throw new IllegalArgumentException("Utilisateur non identifié");
         if (nom == null || nom.isBlank() || prenom == null || prenom.isBlank()) {

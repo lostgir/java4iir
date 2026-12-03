@@ -20,13 +20,10 @@ public class SecuriteDroitsTest extends TestCase {
         Session.getInstance().deconnecter();
     }
 
-    public void testAdministrateurSansAccesAuxPatientsNiAuxFinances() {
-        assertTrue(RoleDroits.accorde(StatutUtilisateur.ADMINISTRATEUR, Droit.GERER_UTILISATEURS));
-        assertTrue(RoleDroits.accorde(StatutUtilisateur.ADMINISTRATEUR, Droit.GERER_PROFIL));
-        assertFalse(RoleDroits.accorde(StatutUtilisateur.ADMINISTRATEUR, Droit.GERER_PATIENTS));
-        assertFalse(RoleDroits.accorde(StatutUtilisateur.ADMINISTRATEUR, Droit.GERER_DOSSIER_MEDICAL));
-        assertFalse(RoleDroits.accorde(StatutUtilisateur.ADMINISTRATEUR, Droit.CONSULTER_FINANCES));
-        assertFalse(RoleDroits.accorde(StatutUtilisateur.ADMINISTRATEUR, Droit.CONSULTER_TABLEAU_BORD));
+    public void testSeulLeMedecinGereLesComptes() {
+        assertTrue(RoleDroits.accorde(StatutUtilisateur.MEDECIN, Droit.GERER_UTILISATEURS));
+        assertFalse(RoleDroits.accorde(StatutUtilisateur.SECRETAIRE, Droit.GERER_UTILISATEURS));
+        assertEquals(2, StatutUtilisateur.values().length);
     }
 
     public void testSecretaireSansDossierMedicalNiCharges() {
@@ -41,12 +38,10 @@ public class SecuriteDroitsTest extends TestCase {
         assertTrue(RoleDroits.accorde(StatutUtilisateur.MEDECIN, Droit.GERER_DOSSIER_MEDICAL));
         assertTrue(RoleDroits.accorde(StatutUtilisateur.MEDECIN, Droit.CONSULTER_FINANCES));
         assertFalse(RoleDroits.accorde(StatutUtilisateur.MEDECIN, Droit.GERER_FINANCES));
-        assertFalse(RoleDroits.accorde(StatutUtilisateur.MEDECIN, Droit.GERER_UTILISATEURS));
     }
 
-    public void testRoleInconnuOuAbsentSansAucunDroit() {
+    public void testRoleAbsentSansAucunDroit() {
         for (Droit droit : Droit.values()) {
-            assertFalse(RoleDroits.accorde(StatutUtilisateur.REGULATEUR, droit));
             assertFalse(RoleDroits.accorde(null, droit));
         }
     }

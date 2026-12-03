@@ -14,23 +14,17 @@ import java.util.Set;
  * conforme à la matrice des droits du cahier des charges (§1.4).
  *
  * <ul>
- *   <li>L'administrateur gère les comptes et son profil, sans accès aux
- *       patients, au dossier médical ni aux finances (PV-15).</li>
  *   <li>La secrétaire gère l'accueil, l'agenda et la caisse.</li>
- *   <li>Le médecin gère le suivi clinique et les charges, et consulte
- *       seulement la facturation (PV-07).</li>
+ *   <li>Le médecin gère le suivi clinique et les charges, consulte
+ *       seulement la facturation (PV-07), et administre le cabinet :
+ *       comptes, rôles et paramètres (US-18). Il n'y a pas de rôle administrateur.</li>
  * </ul>
- * Un rôle absent de la table (ex. REGULATEUR) n'a aucun droit.
  */
 public final class RoleDroits {
 
     private static final Map<StatutUtilisateur, Set<Droit>> DROITS_PAR_ROLE = new EnumMap<>(StatutUtilisateur.class);
 
     static {
-        DROITS_PAR_ROLE.put(StatutUtilisateur.ADMINISTRATEUR, EnumSet.of(
-                Droit.GERER_PROFIL,
-                Droit.GERER_UTILISATEURS
-        ));
         DROITS_PAR_ROLE.put(StatutUtilisateur.SECRETAIRE, EnumSet.of(
                 Droit.GERER_PROFIL,
                 Droit.GERER_PATIENTS,
@@ -49,7 +43,8 @@ public final class RoleDroits {
                 Droit.CONSULTER_FINANCES,
                 Droit.CONSULTER_TABLEAU_BORD,
                 Droit.GERER_CHARGES,
-                Droit.GERER_REFERENTIELS
+                Droit.GERER_REFERENTIELS,
+                Droit.GERER_UTILISATEURS
         ));
     }
 

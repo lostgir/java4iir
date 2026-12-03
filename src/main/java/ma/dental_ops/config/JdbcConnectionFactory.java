@@ -1,7 +1,5 @@
 package ma.dental_ops.config;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -23,13 +21,13 @@ public final class JdbcConnectionFactory {
     private final String password;
 
     private JdbcConnectionFactory() {
-        // Cette partie permet de lire de lire depuis app propertues
-        Properties properties = loadProperties();
+        // Configuration externe (à côté du JAR), voir AppConfig.
+        Properties properties = AppConfig.load();
         // Puis récuperer le driver , url , user , et password
-        String driver = requiredProperty(properties, "DataSource.driver");
-        url = requiredProperty(properties, "DataSource.url");
-        user = requiredProperty(properties, "DataSource.user");
-        password = propertyAllowingEmptyValue(properties, "DataSource.pass");
+        String driver = requiredProperty(properties, "dataSource.driver");
+        url = requiredProperty(properties, "dataSource.url");
+        user = requiredProperty(properties, "dataSource.user");
+        password = propertyAllowingEmptyValue(properties, "dataSource.pass");
 
         // try catch pour verifier l'existance du driver jdbc
         try {
@@ -47,34 +45,20 @@ public final class JdbcConnectionFactory {
         return DriverManager.getConnection(url, user, password);
     }
 
-    // Charge les propriétés JDBC depuis le classpath.
-    private static Properties loadProperties() {
-        Properties properties = new Properties();
-        try (InputStream input = JdbcConnectionFactory.class.getClassLoader()
-                .getResourceAsStream("application.properties")) {
-            if (input == null) {
-                throw new IllegalStateException(
-                        "application.properties introuvable. Copiez application.properties.example avant de demarrer.");
-            }
-            properties.load(input);
-            return properties;
-        } catch (IOException e) {
-            throw new IllegalStateException("Impossible de lire application.properties", e);
-        }
-    }
-
     private static String requiredProperty(Properties properties, String key) {
-        String value = properties.getProperty(key);
+        String value = AppConfig.get(properties, key);
         if (value == null || value.isBlank()) {
-            throw new IllegalStateException("Propriete obligatoire absente : " + key);
+            throw new IllegalStateException("Propriete obligatoire absente : " + key
+                    + " (fichier : " + AppConfig.source() + ")");
         }
         return value.trim();
     }
 
     private static String propertyAllowingEmptyValue(Properties properties, String key) {
-        String value = properties.getProperty(key);
+        String value = AppConfig.get(properties, key);
         if (value == null) {
-            throw new IllegalStateException("Propriete obligatoire absente : " + key);
+            throw new IllegalStateException("Propriete obligatoire absente : " + key
+                    + " (fichier : " + AppConfig.source() + ")");
         }
         return value.trim();
     }

@@ -1,5 +1,6 @@
 package ma.dental_ops.config;
 
+import ma.dental_ops.repository.api.CabinetRepository;
 import ma.dental_ops.repository.api.ChargeRepository;
 import ma.dental_ops.repository.api.FactureDAO;
 import ma.dental_ops.service.api.FacturationService;
@@ -15,12 +16,19 @@ import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ChargeService;
 import ma.dental_ops.service.api.DashboardService;
 import ma.dental_ops.service.api.FileAttenteService;
+import ma.dental_ops.service.api.LoginFormValidator;
+import ma.dental_ops.service.api.PasswordEncoder;
 import ma.dental_ops.service.api.PatientService;
 import ma.dental_ops.service.api.RendezVousService;
 import ma.dental_ops.service.api.UtilisateurService;
+import ma.dental_ops.service.shared.transaction.JdbcTransactionManager;
+import ma.dental_ops.service.shared.transaction.TransactionManager;
+import ma.dental_ops.ui.controller.DashboardController;
+import ma.dental_ops.ui.controller.GestionComptesController;
+import ma.dental_ops.ui.controller.LoginController;
+import ma.dental_ops.ui.controller.PatientController;
+import ma.dental_ops.ui.controller.UtilisateurController;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.util.HashMap;
 import java.util.Map;
@@ -29,8 +37,10 @@ import java.util.Properties;
 /**
  * Contexte IoC minimal de DentalSoft.
  *
- * <p>Les classes concrete proviennent deapplication.properties. Le contexte
- * les cree par Reflection et injecte leurs dependances par constructeur.</p>
+ * <p>Les classes concretes proviennent de application.properties (lu en dehors
+ * du JAR, voir {@link AppConfig}). Le contexte cree par Reflection les
+ * repositories, les services et les controleurs, et injecte leurs dependances
+ * par constructeur.</p>
  */
 public final class ApplicationContext {
 
@@ -46,7 +56,7 @@ public final class ApplicationContext {
     private final Properties properties;
 
     private ApplicationContext() {
-        properties = loadProperties();
+        properties = AppConfig.load();
         initializeBeans();
     }
 
@@ -101,19 +111,54 @@ public final class ApplicationContext {
         register(FacturationService.class, create("service.facturation", FacturationService.class,
                 new Class<?>[]{FactureDAO.class, JdbcConnectionFactory.class}, factureDAO, connectionFactory));
 
+        PasswordEncoder passwordEncoder = create(
+                "service.passwordEncoder", PasswordEncoder.class, new Class<?>[]{});
+        LoginFormValidator loginFormValidator = create(
+                "service.loginFormValidator", LoginFormValidator.class, new Class<?>[]{});
+        register(PasswordEncoder.class, passwordEncoder);
+        register(LoginFormValidator.class, loginFormValidator);
+
         register(AuthService.class, create(
                 "service.auth", AuthService.class,
-                new Class<?>[]{UtilisateurRepository.class}, utilisateurRepository));
-        register(ConsultationService.class, create(
-                "service.consultation", ConsultationService.class,
-                new Class<?>[]{ConsultationRepository.class}, consultationRepository));
+                new Class<?>[]{UtilisateurRepository.class, PasswordEncoder.class, LoginFormValidator.class},
+                utilisateurRepository, passwordEncoder, loginFormValidator));
         register(UtilisateurService.class, create(
                 "service.utilisateur", UtilisateurService.class,
                 new Class<?>[]{UtilisateurRepository.class}, utilisateurRepository));
+        // Service de transaction partagé (optionnel dans application.properties :
+        // JdbcTransactionManager par défaut).
+        TransactionManager transactionManager = properties.getProperty("service.transactionManager") == null
+                ? new JdbcTransactionManager(connectionFactory)
+                : create("service.transactionManager", TransactionManager.class,
+                        new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory);
+        register(TransactionManager.class, transactionManager);
+
         register(PatientService.class, create(
                 "service.patient", PatientService.class,
-                new Class<?>[]{PatientRepository.class, DossierMedicalRepository.class, JdbcConnectionFactory.class},
-                patientRepository, dossierRepository, connectionFactory));
+                new Class<?>[]{PatientRepository.class, DossierMedicalRepository.class, TransactionManager.class},
+                patientRepository, dossierRepository, transactionManager));
+
+        // ----- US-18 : gestion des comptes et parametres du cabinet -----
+        // Cles optionnelles : sans elles, les implementations par defaut sont utilisees.
+        CabinetRepository cabinetRepository = createOuDefaut(
+                "repository.cabinet", CabinetRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.CabinetRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory);
+        register(CabinetRepository.class, cabinetRepository);
+        UtilisateurFormValidator utilisateurFormValidator = createOuDefaut(
+                "service.utilisateurFormValidator", UtilisateurFormValidator.class,
+                "ma.dental_ops.service.implementation.UtilisateurFormValidatorImpl", new Class<?>[]{});
+        register(UtilisateurFormValidator.class, utilisateurFormValidator);
+        register(GestionComptesService.class, createOuDefaut(
+                "service.gestionComptes", GestionComptesService.class,
+                "ma.dental_ops.service.implementation.GestionComptesServiceImpl",
+                new Class<?>[]{UtilisateurRepository.class, PasswordEncoder.class,
+                        UtilisateurFormValidator.class, TransactionManager.class},
+                utilisateurRepository, passwordEncoder, utilisateurFormValidator, transactionManager));
+        register(CabinetService.class, createOuDefaut(
+                "service.cabinet", CabinetService.class,
+                "ma.dental_ops.service.implementation.CabinetServiceImpl",
+                new Class<?>[]{CabinetRepository.class}, cabinetRepository));
         register(FileAttenteService.class, create(
                 "service.fileAttente", FileAttenteService.class,
                 new Class<?>[]{FileAttenteRepository.class}, fileAttenteRepository));
@@ -149,7 +194,26 @@ public final class ApplicationContext {
             Class<T> contract,
             Class<?>[] parameterTypes,
             Object... arguments) {
-        String className = requiredProperty(propertyKey);
+        return instancier(requiredProperty(propertyKey), contract, parameterTypes, arguments);
+    }
+
+    /** Comme create, mais utilise la classe par defaut si la cle est absente du fichier. */
+    private <T> T createOuDefaut(
+            String propertyKey,
+            Class<T> contract,
+            String classeParDefaut,
+            Class<?>[] parameterTypes,
+            Object... arguments) {
+        String configuree = properties.getProperty(propertyKey);
+        String className = configuree == null || configuree.isBlank() ? classeParDefaut : configuree.trim();
+        return instancier(className, contract, parameterTypes, arguments);
+    }
+
+    private <T> T instancier(
+            String className,
+            Class<T> contract,
+            Class<?>[] parameterTypes,
+            Object... arguments) {
         try {
             Class<?> implementation = Class.forName(className);
             if (!contract.isAssignableFrom(implementation)) {
@@ -172,23 +236,9 @@ public final class ApplicationContext {
     private String requiredProperty(String key) {
         String value = properties.getProperty(key, DEFAULTS.get(key));
         if (value == null || value.isBlank()) {
-            throw new IllegalStateException("Composant non configure : " + key);
+            throw new IllegalStateException("Composant non configure : " + key
+                    + " (fichier : " + AppConfig.source() + ")");
         }
         return value.trim();
-    }
-
-    private static Properties loadProperties() {
-        Properties loaded = new Properties();
-        try (InputStream input = ApplicationContext.class.getClassLoader()
-                .getResourceAsStream("application.properties")) {
-            if (input == null) {
-                throw new IllegalStateException(
-                        "application.properties introuvable. Copiez application.properties.example avant de demarrer.");
-            }
-            loaded.load(input);
-            return loaded;
-        } catch (IOException e) {
-            throw new IllegalStateException("Impossible de lire application.properties", e);
-        }
     }
 }

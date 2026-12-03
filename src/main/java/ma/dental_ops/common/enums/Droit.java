@@ -7,7 +7,7 @@ package ma.dental_ops.common.enums;
 public enum Droit {
     /** Authentification et profil personnel (G pour tous les rôles). */
     GERER_PROFIL,
-    /** Comptes, rôles et paramètres du cabinet (administrateur). */
+    /** Comptes, rôles et paramètres du cabinet (médecin). */
     GERER_UTILISATEURS,
     /** Fiches patients : création, recherche, modification, archivage. */
     GERER_PATIENTS,
