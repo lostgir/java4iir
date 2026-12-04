@@ -1,6 +1,8 @@
 package ma.dental_ops.config;
 
-import ma.dental_ops.repository.api.CabinetRepository;
+import ma.dental_ops.repository.api.*;
+import ma.dental_ops.service.api.*;
+import ma.dental_ops.ui.controller.*;
 import ma.dental_ops.repository.api.ChargeRepository;
 import ma.dental_ops.repository.api.FactureDAO;
 import ma.dental_ops.service.api.FacturationService;
@@ -9,10 +11,10 @@ import ma.dental_ops.repository.api.DossierMedicalRepository;
 import ma.dental_ops.repository.api.FactureRepository;
 import ma.dental_ops.repository.api.FileAttenteRepository;
 import ma.dental_ops.repository.api.PatientRepository;
+import ma.dental_ops.repository.api.IndisponibiliteRepository;
 import ma.dental_ops.repository.api.RendezVousRepository;
 import ma.dental_ops.repository.api.UtilisateurRepository;
 import ma.dental_ops.service.api.AuthService;
-import ma.dental_ops.service.api.CabinetService;
 import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ConsultationService;
 import ma.dental_ops.service.api.GestionComptesService;
@@ -23,11 +25,14 @@ import ma.dental_ops.service.api.FileAttenteService;
 import ma.dental_ops.service.api.LoginFormValidator;
 import ma.dental_ops.service.api.PasswordEncoder;
 import ma.dental_ops.service.api.PatientService;
+import ma.dental_ops.service.api.AgendaService;
+import ma.dental_ops.service.api.IndisponibiliteValidator;
 import ma.dental_ops.service.api.RendezVousService;
 import ma.dental_ops.service.api.UtilisateurService;
 import ma.dental_ops.service.shared.transaction.JdbcTransactionManager;
 import ma.dental_ops.service.shared.transaction.TransactionManager;
 import ma.dental_ops.ui.controller.DashboardController;
+import ma.dental_ops.ui.controller.AgendaController;
 import ma.dental_ops.ui.controller.GestionComptesController;
 import ma.dental_ops.ui.controller.LoginController;
 import ma.dental_ops.ui.controller.PatientController;
@@ -53,18 +58,12 @@ public final class ApplicationContext {
      * les fichiers déjà présents sur les postes de l'équipe continuent de fonctionner.
      */
     private static final Map<String, String> DEFAULTS = Map.ofEntries(
-            Map.entry("repository.facture", "ma.dental_ops.repository.jdbcMySql.FactureDAOImpl"),
-            Map.entry("service.facturation", "ma.dental_ops.service.implementation.FacturationServiceImpl"),
+            // Caisse : repository.facture = FactureRepository ; la facturation utilise repository.factureDAO
+            Map.entry("repository.facture", "ma.dental_ops.repository.jdbcMySql.FactureRepositoryImpl"),
+            Map.entry("service.caisse", "ma.dental_ops.service.implementation.CaisseServiceImpl"),
             Map.entry("service.passwordEncoder", "ma.dental_ops.service.implementation.BCryptPasswordEncoder"),
             Map.entry("service.loginFormValidator", "ma.dental_ops.service.implementation.LoginFormValidatorImpl"),
-            Map.entry("service.rendezVous", "ma.dental_ops.service.implementation.RendezVousServiceImpl"),
-            // Caisse : clé distincte de repository.facture (FactureDAO de la facturation)
-            Map.entry("repository.caisse", "ma.dental_ops.repository.jdbcMySql.FactureRepositoryImpl"),
-            Map.entry("service.caisse", "ma.dental_ops.service.implementation.CaisseServiceImpl"),
-            Map.entry("controller.login", "ma.dental_ops.ui.controller.LoginController"),
-            Map.entry("controller.patient", "ma.dental_ops.ui.controller.PatientController"),
-            Map.entry("controller.utilisateur", "ma.dental_ops.ui.controller.UtilisateurController"),
-            Map.entry("controller.dashboard", "ma.dental_ops.ui.controller.DashboardController"));
+            Map.entry("service.rendezVous", "ma.dental_ops.service.implementation.RendezVousServiceImpl"));
 
     private static final ApplicationContext INSTANCE = new ApplicationContext();
 
@@ -72,7 +71,13 @@ public final class ApplicationContext {
     private final Properties properties;
 
     private ApplicationContext() {
-        properties = AppConfig.load();
+        properties = new Properties();
+        properties.putAll(AppConfig.load());
+        // Compatibilité avec la clé utilisée avant l'intégration de la caisse.
+        if ("ma.dental_ops.repository.jdbcMySql.FactureDAOImpl".equals(properties.getProperty("repository.facture"))) {
+            properties.putIfAbsent("repository.factureDAO", properties.getProperty("repository.facture"));
+            properties.remove("repository.facture");
+        }
         initializeBeans();
     }
 
@@ -121,10 +126,12 @@ public final class ApplicationContext {
         register(RendezVousRepository.class, rendezVousRepository);
         register(ConsultationRepository.class, consultationRepository);
         register(ChargeRepository.class, chargeRepository);
-        FactureDAO factureDAO = create("repository.facture", FactureDAO.class,
+        FactureDAO factureDAO = createOuDefaut("repository.factureDAO", FactureDAO.class,
+                "ma.dental_ops.repository.jdbcMySql.FactureDAOImpl",
                 new Class<?>[]{});
         register(FactureDAO.class, factureDAO);
-        register(FacturationService.class, create("service.facturation", FacturationService.class,
+        register(FacturationService.class, createOuDefaut("service.facturation", FacturationService.class,
+                "ma.dental_ops.service.implementation.FacturationServiceImpl",
                 new Class<?>[]{FactureDAO.class, JdbcConnectionFactory.class}, factureDAO, connectionFactory));
 
         PasswordEncoder passwordEncoder = create(
@@ -169,12 +176,9 @@ public final class ApplicationContext {
                 "service.gestionComptes", GestionComptesService.class,
                 "ma.dental_ops.service.implementation.GestionComptesServiceImpl",
                 new Class<?>[]{UtilisateurRepository.class, PasswordEncoder.class,
-                        UtilisateurFormValidator.class, TransactionManager.class},
-                utilisateurRepository, passwordEncoder, utilisateurFormValidator, transactionManager));
-        register(CabinetService.class, createOuDefaut(
-                "service.cabinet", CabinetService.class,
-                "ma.dental_ops.service.implementation.CabinetServiceImpl",
-                new Class<?>[]{CabinetRepository.class}, cabinetRepository));
+                        UtilisateurFormValidator.class, TransactionManager.class, CabinetRepository.class},
+                utilisateurRepository, passwordEncoder, utilisateurFormValidator, transactionManager,
+                cabinetRepository));
         register(FileAttenteService.class, create(
                 "service.fileAttente", FileAttenteService.class,
                 new Class<?>[]{FileAttenteRepository.class}, fileAttenteRepository));
@@ -185,44 +189,95 @@ public final class ApplicationContext {
         register(ChargeService.class, create(
                 "service.charge", ChargeService.class,
                 new Class<?>[]{ChargeRepository.class}, chargeRepository));
-        register(ConsultationService.class, createOuDefaut(
-                "service.consultation", ConsultationService.class,
-                "ma.dental_ops.service.implementation.ConsultationServiceImpl",
-                new Class<?>[]{ConsultationRepository.class}, consultationRepository));
+        // ----- US-04 : agenda et indisponibilites (cles optionnelles) -----
+        IndisponibiliteRepository indisponibiliteRepository = createOuDefaut(
+                "repository.indisponibilite", IndisponibiliteRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.IndisponibiliteRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory);
+        register(IndisponibiliteRepository.class, indisponibiliteRepository);
+        IndisponibiliteValidator indisponibiliteValidator = createOuDefaut(
+                "service.indisponibiliteValidator", IndisponibiliteValidator.class,
+                "ma.dental_ops.service.implementation.IndisponibiliteValidatorImpl", new Class<?>[]{});
+        register(IndisponibiliteValidator.class, indisponibiliteValidator);
+        register(AgendaService.class, createOuDefaut(
+                "service.agenda", AgendaService.class,
+                "ma.dental_ops.service.implementation.AgendaServiceImpl",
+                new Class<?>[]{RendezVousRepository.class, IndisponibiliteRepository.class, IndisponibiliteValidator.class},
+                rendezVousRepository, indisponibiliteRepository, indisponibiliteValidator));
 
-        // ----- Agenda (US-05) et caisse (BF-31) : clés facultatives -----
+        // Clé facultative : les application.properties existants n'ont pas à être modifiés.
+        // Le repository des indisponibilites bloque les rendez-vous pendant une indisponibilite (CA-16).
         register(RendezVousService.class, create(
                 "service.rendezVous", RendezVousService.class,
-                new Class<?>[]{RendezVousRepository.class, PatientRepository.class},
-                rendezVousRepository, patientRepository));
-        FactureRepository caisseRepository = create(
-                "repository.caisse", FactureRepository.class,
+                new Class<?>[]{RendezVousRepository.class, PatientRepository.class, IndisponibiliteRepository.class},
+                rendezVousRepository, patientRepository, indisponibiliteRepository));
+
+        FactureRepository factureRepository = create(
+                "repository.facture", FactureRepository.class,
                 new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory);
-        register(FactureRepository.class, caisseRepository);
+        register(FactureRepository.class, factureRepository);
         register(CaisseService.class, create(
                 "service.caisse", CaisseService.class,
                 new Class<?>[]{FactureRepository.class, PatientRepository.class},
-                caisseRepository, patientRepository));
-
-        // Controleurs (ChargeController depend de l'utilisateur connecte : il est cree par MainView).
-        register(LoginController.class, create(
-                "controller.login", LoginController.class,
-                new Class<?>[]{AuthService.class, LoginFormValidator.class},
-                getBean(AuthService.class), loginFormValidator));
-        register(PatientController.class, create(
-                "controller.patient", PatientController.class,
-                new Class<?>[]{PatientService.class}, getBean(PatientService.class)));
-        register(UtilisateurController.class, create(
-                "controller.utilisateur", UtilisateurController.class,
+                factureRepository, patientRepository));
+        register(ConsultationService.class, createOuDefaut("service.consultation", ConsultationService.class,
+                "ma.dental_ops.service.implementation.ConsultationServiceImpl",
+                new Class<?>[]{ConsultationRepository.class}, consultationRepository));
+        register(ActeRepository.class, createOuDefaut("repository.acte", ActeRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.ActeRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));
+        register(OrdonnanceRepository.class, createOuDefaut("repository.ordonnance", OrdonnanceRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.OrdonnanceRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));
+        register(OrdonnanceMedicamentRepository.class, createOuDefaut("repository.ordonnanceMedicament", OrdonnanceMedicamentRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.OrdonnanceMedicamentRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));
+        register(MedicamentRepository.class, createOuDefaut("repository.medicament", MedicamentRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.MedicamentRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));
+        register(CertificatMedicalRepository.class, createOuDefaut("repository.certificatMedical", CertificatMedicalRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.CertificatMedicalRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));
+        register(AntecedentMedicalRepository.class, createOuDefaut("repository.antecedentMedical", AntecedentMedicalRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.AntecedentMedicalRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));
+        register(ActeService.class, createOuDefaut("service.acte", ActeService.class,
+                "ma.dental_ops.service.implementation.ActeServiceImpl",
+                new Class<?>[]{ActeRepository.class}, getBean(ActeRepository.class)));
+        register(OrdonnanceService.class, createOuDefaut("service.ordonnance", OrdonnanceService.class,
+                "ma.dental_ops.service.implementation.OrdonnanceServiceImpl",
+                new Class<?>[]{OrdonnanceRepository.class, OrdonnanceMedicamentRepository.class, MedicamentRepository.class}, getBean(OrdonnanceRepository.class), getBean(OrdonnanceMedicamentRepository.class), getBean(MedicamentRepository.class)));
+        register(CertificatMedicalService.class, createOuDefaut("service.certificatMedical", CertificatMedicalService.class,
+                "ma.dental_ops.service.implementation.CertificatMedicalServiceImpl",
+                new Class<?>[]{CertificatMedicalRepository.class}, getBean(CertificatMedicalRepository.class)));
+        register(LoginController.class, createOuDefaut("controller.login", LoginController.class,
+                "ma.dental_ops.ui.controller.LoginController",
+                new Class<?>[]{AuthService.class, LoginFormValidator.class}, getBean(AuthService.class), getBean(LoginFormValidator.class)));
+        register(UtilisateurController.class, createOuDefaut("controller.utilisateur", UtilisateurController.class,
+                "ma.dental_ops.ui.controller.UtilisateurController",
                 new Class<?>[]{UtilisateurService.class}, getBean(UtilisateurService.class)));
-        register(DashboardController.class, create(
-                "controller.dashboard", DashboardController.class,
+        register(PatientController.class, createOuDefaut("controller.patient", PatientController.class,
+                "ma.dental_ops.ui.controller.PatientController",
+                new Class<?>[]{PatientService.class, UtilisateurService.class}, getBean(PatientService.class), getBean(UtilisateurService.class)));
+        register(DashboardController.class, createOuDefaut("controller.dashboard", DashboardController.class,
+                "ma.dental_ops.ui.controller.DashboardController",
                 new Class<?>[]{DashboardService.class}, getBean(DashboardService.class)));
-        register(GestionComptesController.class, createOuDefaut(
-                "controller.gestionComptes", GestionComptesController.class,
+        register(AgendaController.class, createOuDefaut("controller.agenda", AgendaController.class,
+                "ma.dental_ops.ui.controller.AgendaController",
+                new Class<?>[]{AgendaService.class}, getBean(AgendaService.class)));
+        register(GestionComptesController.class, createOuDefaut("controller.gestionComptes", GestionComptesController.class,
                 "ma.dental_ops.ui.controller.GestionComptesController",
-                new Class<?>[]{GestionComptesService.class, CabinetService.class},
-                getBean(GestionComptesService.class), getBean(CabinetService.class)));
+                new Class<?>[]{GestionComptesService.class}, getBean(GestionComptesService.class)));
+        register(ActeController.class, createOuDefaut("controller.acte", ActeController.class,
+                "ma.dental_ops.ui.controller.ActeController",
+                new Class<?>[]{ActeService.class}, getBean(ActeService.class)));
+        register(OrdonnanceController.class, createOuDefaut("controller.ordonnance", OrdonnanceController.class,
+                "ma.dental_ops.ui.controller.OrdonnanceController",
+                new Class<?>[]{OrdonnanceService.class, MedicamentRepository.class}, getBean(OrdonnanceService.class), getBean(MedicamentRepository.class)));
+        register(CertificatMedicalController.class, createOuDefaut("controller.certificatMedical", CertificatMedicalController.class,
+                "ma.dental_ops.ui.controller.CertificatMedicalController",
+                new Class<?>[]{CertificatMedicalService.class}, getBean(CertificatMedicalService.class)));
+
     }
 
     private <T> void register(Class<T> contract, T bean) {

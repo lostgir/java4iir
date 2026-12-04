@@ -47,10 +47,10 @@ public class FacturationServiceTest extends TestCase {
         refuser(() -> service.annuler(1L, "erreur"));
     }
 
-    public void testAdministrateurEtSessionFermeeSansLectureFinanciere() {
+    public void testRoleAbsentEtSessionFermeeSansLectureFinanciere() {
         FacturationServiceImpl service = serviceSansAccesDAO();
-        // Le rôle ADMINISTRATEUR a été supprimé (US-18) : un compte sans rôle n'a aucun droit
-        Session.getInstance().connecter(Utilisateur.builder().build());
+        Session.getInstance().connecter(Utilisateur.builder()
+                .statutUtilisateur(null).build());
         refuser(service::lister);
         refuser(() -> service.consulter(1L));
         refuser(service::consultationsValidees);

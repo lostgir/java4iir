@@ -6,6 +6,7 @@ import ma.dental_ops.dto.RendezVousDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.dto.RendezVousRequestDTO;
 import ma.dental_ops.dto.ResponseDTO;
+import ma.dental_ops.repository.api.IndisponibiliteRepository;
 import ma.dental_ops.repository.api.PatientRepository;
 import ma.dental_ops.repository.api.RendezVousRepository;
 import ma.dental_ops.service.api.RendezVousService;
@@ -27,10 +28,18 @@ public class RendezVousServiceImpl implements RendezVousService {
 
     private final RendezVousRepository rendezVousRepository;
     private final PatientRepository patientRepository;
+    /** US-04 / CA-16 : peut être null (aucun contrôle d'indisponibilité). */
+    private final IndisponibiliteRepository indisponibiliteRepository;
 
     public RendezVousServiceImpl(RendezVousRepository rendezVousRepository, PatientRepository patientRepository) {
+        this(rendezVousRepository, patientRepository, null);
+    }
+
+    public RendezVousServiceImpl(RendezVousRepository rendezVousRepository, PatientRepository patientRepository,
+                                 IndisponibiliteRepository indisponibiliteRepository) {
         this.rendezVousRepository = Objects.requireNonNull(rendezVousRepository);
         this.patientRepository = Objects.requireNonNull(patientRepository);
+        this.indisponibiliteRepository = indisponibiliteRepository;
     }
 
     @Override
@@ -53,6 +62,7 @@ public class RendezVousServiceImpl implements RendezVousService {
 
             // Pas de chevauchement avec un autre RDV (CA-18)
             verifierChevauchement(date, heure, null);
+            verifierDisponibilite(date, heure);
 
             RendezVous rdv = RendezVous.builder()
                     .patientId(demande.getPatientId())
@@ -79,6 +89,7 @@ public class RendezVousServiceImpl implements RendezVousService {
 
             // On ignore le RDV lui-même : il libère son ancien créneau
             verifierChevauchement(date, heure, rdv.getIdRendezVous());
+            verifierDisponibilite(date, heure);
 
             rdv.setDateRendezVous(date);
             rdv.setHeureRendezVous(heure);
@@ -159,6 +170,17 @@ public class RendezVousServiceImpl implements RendezVousService {
                 throw new IllegalStateException("Créneau déjà occupé : un rendez-vous existe de "
                         + debut + " à " + debut.plusMinutes(DUREE_MINUTES) + ".");
             }
+        }
+    }
+
+    // US-04 / CA-16 : aucun rendez-vous pendant une indisponibilité du médecin.
+    private void verifierDisponibilite(LocalDate date, LocalTime heure) {
+        if (indisponibiliteRepository == null) {
+            return;
+        }
+        LocalDateTime debut = LocalDateTime.of(date, heure);
+        if (indisponibiliteRepository.existeChevauchement(debut, debut.plusMinutes(DUREE_MINUTES))) {
+            throw new IllegalStateException("Le médecin est indisponible sur ce créneau.");
         }
     }
 

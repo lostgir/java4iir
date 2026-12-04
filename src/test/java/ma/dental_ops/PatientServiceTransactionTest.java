@@ -4,8 +4,6 @@ import junit.framework.TestCase;
 import ma.dental_ops.domain.DossierMedical;
 import ma.dental_ops.domain.Patient;
 import ma.dental_ops.dto.PatientRequestDTO;
-import ma.dental_ops.dto.PatientSecretariatDTO;
-import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.repository.api.DossierMedicalRepository;
 import ma.dental_ops.repository.api.PatientRepository;
 import ma.dental_ops.service.implementation.PatientServiceImpl;
@@ -65,10 +63,12 @@ public class PatientServiceTransactionTest extends TestCase {
                 repository(DossierMedicalRepository.class, false),
                 transactionManager);
 
-        ResponseDTO<PatientSecretariatDTO> reponse = service.creerPatientAvecDossier(demande());
-
+        var reponse = service.creerPatientAvecDossier(PatientRequestDTO.builder()
+                .nom("Alami").prenom("Test").medecinId(2L).build());
         assertTrue(reponse.message(), reponse.succes());
-        assertEquals(Long.valueOf(12L), reponse.data().getId());
+        var cree = reponse.data();
+
+        assertEquals(Long.valueOf(12L), cree.getId());
         assertEquals(1, transactions);
         assertEquals(2, connexionsUtilisees.size());
         assertSame(connexion, connexionsUtilisees.get(0));
@@ -81,16 +81,14 @@ public class PatientServiceTransactionTest extends TestCase {
                 repository(DossierMedicalRepository.class, true),
                 transactionManager);
 
-        // Le TransactionManager reçoit l'erreur et fait le rollback ; le service répond « échec ».
-        ResponseDTO<PatientSecretariatDTO> reponse = service.creerPatientAvecDossier(demande());
-
+        var reponse = service.creerPatientAvecDossier(PatientRequestDTO.builder()
+                .nom("Alami").prenom("Test").medecinId(2L).build());
         assertFalse(reponse.succes());
         assertNull(reponse.data());
         assertEquals("Insertion du dossier refusée", reponse.message());
+        // Les deux DAO ont utilisé la même transaction ; l'erreur est remontée au gestionnaire.
         assertEquals(1, transactions);
-    }
+        assertEquals(2, connexionsUtilisees.size());
 
-    private static PatientRequestDTO demande() {
-        return PatientRequestDTO.builder().nom("Alami").prenom("Youssef").medecinId(2L).build();
     }
 }

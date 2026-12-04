@@ -60,7 +60,7 @@ public class CaisseServiceTest extends TestCase {
     }
 
     // Il n'y a plus de rôle administrateur : un compte sans rôle n'a aucun droit
-    public void testUtilisateurSansRoleRefuse() {
+    public void testRoleAbsentRefuse() {
         connecter(null);
         ResponseDTO<SituationFinanciereDTO> reponse = service.getSituationFinanciere(1L);
         assertFalse(reponse.succes());

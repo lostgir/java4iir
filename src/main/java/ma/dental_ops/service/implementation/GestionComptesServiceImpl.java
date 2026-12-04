@@ -3,10 +3,13 @@ package ma.dental_ops.service.implementation;
 import ma.dental_ops.common.enums.Droit;
 import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.common.security.Session;
+import ma.dental_ops.domain.Cabinet;
 import ma.dental_ops.domain.Utilisateur;
+import ma.dental_ops.dto.cabinet.CabinetDto;
 import ma.dental_ops.dto.utilisateur.UtilisateurCreateRequest;
 import ma.dental_ops.dto.utilisateur.UtilisateurDto;
 import ma.dental_ops.dto.utilisateur.UtilisateurUpdateRequest;
+import ma.dental_ops.repository.api.CabinetRepository;
 import ma.dental_ops.repository.api.UtilisateurRepository;
 import ma.dental_ops.service.api.GestionComptesService;
 import ma.dental_ops.service.api.PasswordEncoder;
@@ -27,7 +30,7 @@ import static ma.dental_ops.service.api.UtilisateurFormValidator.CHAMP_ROLE;
 
 /**
  * US-18 : création, modification, activation / désactivation des comptes et
- * réinitialisation du mot de passe, réservées au médecin.
+ * réinitialisation du mot de passe et paramètres du cabinet, réservés au médecin.
  */
 public class GestionComptesServiceImpl implements GestionComptesService {
 
@@ -41,15 +44,18 @@ public class GestionComptesServiceImpl implements GestionComptesService {
     private final PasswordEncoder passwordEncoder;
     private final UtilisateurFormValidator validator;
     private final TransactionManager transactionManager;
+    private final CabinetRepository cabinetRepository;
 
     public GestionComptesServiceImpl(UtilisateurRepository utilisateurRepository,
                                      PasswordEncoder passwordEncoder,
                                      UtilisateurFormValidator validator,
-                                     TransactionManager transactionManager) {
+                                     TransactionManager transactionManager,
+                                     CabinetRepository cabinetRepository) {
         this.utilisateurRepository = Objects.requireNonNull(utilisateurRepository);
         this.passwordEncoder = Objects.requireNonNull(passwordEncoder);
         this.validator = Objects.requireNonNull(validator);
         this.transactionManager = Objects.requireNonNull(transactionManager);
+        this.cabinetRepository = Objects.requireNonNull(cabinetRepository);
     }
 
     @Override
@@ -180,6 +186,32 @@ public class GestionComptesServiceImpl implements GestionComptesService {
             throw new ValidationException(erreurs);
         }
         utilisateurRepository.updateMotDePasse(utilisateurId, passwordEncoder.encode(nouveauMotDePasse));
+    }
+
+    // ----- paramètres du cabinet (CA-07) -----
+
+    @Override
+    public CabinetDto getParametresCabinet() {
+        Cabinet cabinet = cabinetRepository.find();
+        return cabinet == null ? new CabinetDto("", "", "", "", "") : CabinetDto.depuis(cabinet);
+    }
+
+    @Override
+    public CabinetDto enregistrerParametresCabinet(CabinetDto p) {
+        exigerGestionnaire();
+        Map<String, String> erreurs = validator.validerCabinet(p);
+        if (!erreurs.isEmpty()) {
+            throw new ValidationException(erreurs);
+        }
+        Cabinet cabinet = Cabinet.builder()
+                .nom(p.nom().trim())
+                .adresse(nettoyer(p.adresse()))
+                .telephone(nettoyer(p.telephone()))
+                .email(nettoyer(p.email()))
+                .logoChemin(nettoyer(p.logoChemin()))
+                .build();
+        cabinetRepository.save(cabinet);
+        return CabinetDto.depuis(cabinet);
     }
 
     // ----- outils -----

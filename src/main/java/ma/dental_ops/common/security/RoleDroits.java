@@ -44,7 +44,8 @@ public final class RoleDroits {
                 Droit.CONSULTER_TABLEAU_BORD,
                 Droit.GERER_CHARGES,
                 Droit.GERER_REFERENTIELS,
-                Droit.GERER_UTILISATEURS
+                Droit.GERER_UTILISATEURS,
+                Droit.DECLARER_INDISPONIBILITES
         ));
     }
 

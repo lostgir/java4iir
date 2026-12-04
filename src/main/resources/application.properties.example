@@ -21,6 +21,7 @@ repository.rendezVous=ma.dental_ops.repository.jdbcMySql.RendezVousRepositoryImp
 repository.consultation=ma.dental_ops.repository.jdbcMySql.ConsultationRepositoryImpl
 repository.charge=ma.dental_ops.repository.jdbcMySql.ChargeRepositoryImplt
 repository.cabinet=ma.dental_ops.repository.jdbcMySql.CabinetRepositoryImpl
+repository.indisponibilite=ma.dental_ops.repository.jdbcMySql.IndisponibiliteRepositoryImpl
 
 # Services
 service.transactionManager=ma.dental_ops.service.shared.transaction.JdbcTransactionManager
@@ -34,7 +35,8 @@ service.dashboard=ma.dental_ops.service.implementation.DashboardServiceImpl
 service.charge=ma.dental_ops.service.implementation.ChargeServiceImpl
 service.utilisateurFormValidator=ma.dental_ops.service.implementation.UtilisateurFormValidatorImpl
 service.gestionComptes=ma.dental_ops.service.implementation.GestionComptesServiceImpl
-service.cabinet=ma.dental_ops.service.implementation.CabinetServiceImpl
+service.indisponibiliteValidator=ma.dental_ops.service.implementation.IndisponibiliteValidatorImpl
+service.agenda=ma.dental_ops.service.implementation.AgendaServiceImpl
 
 # Controleurs
 controller.login=ma.dental_ops.ui.controller.LoginController
@@ -42,3 +44,10 @@ controller.patient=ma.dental_ops.ui.controller.PatientController
 controller.utilisateur=ma.dental_ops.ui.controller.UtilisateurController
 controller.dashboard=ma.dental_ops.ui.controller.DashboardController
 controller.gestionComptes=ma.dental_ops.ui.controller.GestionComptesController
+controller.agenda=ma.dental_ops.ui.controller.AgendaController
+
+# Facturation : contrats de génération et de lecture caisse distincts.
+repository.factureDAO=ma.dental_ops.repository.jdbcMySql.FactureDAOImpl
+repository.facture=ma.dental_ops.repository.jdbcMySql.FactureRepositoryImpl
+service.facturation=ma.dental_ops.service.implementation.FacturationServiceImpl
+service.consultation=ma.dental_ops.service.implementation.ConsultationServiceImpl

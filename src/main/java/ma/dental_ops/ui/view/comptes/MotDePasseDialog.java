@@ -1,5 +1,8 @@
 package ma.dental_ops.ui.view.comptes;
 
+import ma.dental_ops.ui.view.charte.BoutonCharte;
+import ma.dental_ops.ui.view.charte.Charte;
+
 import ma.dental_ops.dto.utilisateur.UtilisateurDto;
 import ma.dental_ops.service.api.UtilisateurFormValidator;
 import ma.dental_ops.ui.controller.GestionComptesController;
@@ -17,8 +20,8 @@ import java.awt.Window;
 public class MotDePasseDialog extends JDialog {
 
     private final ChampsFormulaire formulaire = new ChampsFormulaire();
-    private final JPasswordField motDePasse = new JPasswordField(22);
-    private final JPasswordField confirmation = new JPasswordField(22);
+    private final JPasswordField motDePasse = Charte.champ(new JPasswordField(22));
+    private final JPasswordField confirmation = Charte.champ(new JPasswordField(22));
     private boolean enregistre;
 
     public MotDePasseDialog(Window parent, GestionComptesController controller, UtilisateurDto compte) {
@@ -27,8 +30,8 @@ public class MotDePasseDialog extends JDialog {
         formulaire.ajouter(UtilisateurFormValidator.CHAMP_MOT_DE_PASSE, "Nouveau mot de passe *", motDePasse);
         formulaire.ajouter(UtilisateurFormValidator.CHAMP_CONFIRMATION, "Confirmation *", confirmation);
 
-        JButton enregistrer = new JButton("Enregistrer");
-        JButton annuler = new JButton("Annuler");
+        BoutonCharte enregistrer = Charte.boutonPrincipal("Enregistrer", null);
+        BoutonCharte annuler = Charte.boutonSecondaire("Annuler", null);
         enregistrer.addActionListener(e -> {
             try {
                 controller.reinitialiserMotDePasse(compte.id(),
@@ -41,18 +44,8 @@ public class MotDePasseDialog extends JDialog {
             }
         });
         annuler.addActionListener(e -> dispose());
-        getRootPane().setDefaultButton(enregistrer);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        actions.setBorder(BorderFactory.createEmptyBorder(0, 12, 12, 12));
-        actions.add(annuler);
-        actions.add(enregistrer);
-
-        setLayout(new BorderLayout());
-        add(formulaire, BorderLayout.CENTER);
-        add(actions, BorderLayout.SOUTH);
-        pack();
-        setLocationRelativeTo(parent);
+        ChampsFormulaire.habiller(this, "Nouveau mot de passe", "Compte : " + compte.nomComplet() + " (@" + compte.login()
+                + ") · 8 caractères minimum, avec une lettre et un chiffre.", formulaire, annuler, enregistrer);
     }
 
     public boolean afficher() {
