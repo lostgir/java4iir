@@ -5,8 +5,11 @@ import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Patient;
 import ma.dental_ops.domain.Utilisateur;
+import ma.dental_ops.dto.CaisseJourDTO;
 import ma.dental_ops.dto.FactureDTO;
 import ma.dental_ops.dto.PageResult;
+import ma.dental_ops.dto.PaiementDTO;
+import ma.dental_ops.dto.PaiementRequestDTO;
 import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.SituationFinanciereDTO;
 import ma.dental_ops.repository.api.FactureRepository;
@@ -26,8 +29,7 @@ public class CaisseServiceTest extends TestCase {
 
     @Override
     protected void setUp() {
-        FactureRepository factureRepository = patientId -> factures;
-        service = new CaisseServiceImpl(factureRepository, new FakePatientRepository());
+        service = new CaisseServiceImpl(new FakeFactureRepository(), new FakePatientRepository());
         connecter(StatutUtilisateur.SECRETAIRE);
     }
 
@@ -57,6 +59,7 @@ public class CaisseServiceTest extends TestCase {
         assertTrue(service.getSituationFinanciere(1L).succes());
     }
 
+    // Il n'y a plus de rôle administrateur : un compte sans rôle n'a aucun droit
     public void testRoleAbsentRefuse() {
         connecter(null);
         ResponseDTO<SituationFinanciereDTO> reponse = service.getSituationFinanciere(1L);
@@ -128,8 +131,109 @@ public class CaisseServiceTest extends TestCase {
         assertNull(reponse.data());
     }
 
+    // ---------------------------------------------------------------
+    // Encaissement (factures validées par la facturation) et caisse du jour
+    // ---------------------------------------------------------------
+
+    // CA-31 de bout en bout : facture validée de 850, paiement 300, reste 550, puis solde
+    public void testEncaisserPartielPuisSolde() {
+        facture(1, "850.00", "0", "VALIDEE");
+
+        ResponseDTO<FactureDTO> r1 = service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("300"), "ESPECES"));
+        assertTrue(r1.message(), r1.succes());
+        assertEquals(new BigDecimal("550.00"), r1.data().getResteAPayer());
+        assertEquals("VALIDEE", r1.data().getStatut());
+        assertEquals(new BigDecimal("550.00"), service.getSituationFinanciere(1L).data().getResteAPayer());
+
+        ResponseDTO<FactureDTO> r2 = service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("550"), "CARTE"));
+        assertTrue(r2.succes());
+        assertEquals(0, r2.data().getResteAPayer().signum());
+        assertEquals("PAYEE", r2.data().getStatut());
+    }
+
+    public void testEncaisserFactureNonValideeRefuse() {
+        facture(1, "850.00", "0", "EN_ATTENTE");
+        ResponseDTO<FactureDTO> reponse = service.encaisserPaiement(new PaiementRequestDTO(1L, BigDecimal.TEN, "ESPECES"));
+        assertFalse(reponse.succes());
+        assertTrue(reponse.message(), reponse.message().contains("Facturation"));
+        assertEquals(0, factures.get(0).getMontantPaye().signum());
+    }
+
+    public void testEncaisserPlusQueLeResteRefuse() {
+        facture(1, "850.00", "300.00", "VALIDEE");
+        ResponseDTO<FactureDTO> reponse = service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("600"), "ESPECES"));
+        assertFalse(reponse.succes());
+        assertEquals(new BigDecimal("300.00"), factures.get(0).getMontantPaye());
+    }
+
+    public void testEncaisserMontantNulOuModeInvalideRefuse() {
+        facture(1, "850.00", "0", "VALIDEE");
+        assertFalse(service.encaisserPaiement(new PaiementRequestDTO(1L, BigDecimal.ZERO, "ESPECES")).succes());
+        assertFalse(service.encaisserPaiement(new PaiementRequestDTO(1L, BigDecimal.TEN, "CHEQUE")).succes());
+        assertFalse(service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("1.234"), "ESPECES")).succes());
+    }
+
+    public void testEncaisserFactureAnnuleeOuPayeeRefuse() {
+        facture(1, "850.00", "0", "ANNULEE");
+        facture(2, "100.00", "100.00", "PAYEE");
+        assertFalse(service.encaisserPaiement(new PaiementRequestDTO(1L, BigDecimal.TEN, "ESPECES")).succes());
+        assertFalse(service.encaisserPaiement(new PaiementRequestDTO(2L, BigDecimal.TEN, "ESPECES")).succes());
+    }
+
+    public void testMedecinNePeutPasEncaisser() {
+        facture(1, "850.00", "0", "VALIDEE");
+        connecter(StatutUtilisateur.MEDECIN);
+        ResponseDTO<FactureDTO> reponse = service.encaisserPaiement(new PaiementRequestDTO(1L, BigDecimal.TEN, "ESPECES"));
+        assertFalse(reponse.succes());
+        assertEquals(Session.MESSAGE_DROIT_REFUSE, reponse.message());
+    }
+
+    public void testCaisseDuJourParMode() {
+        facture(1, "850.00", "0", "VALIDEE");
+        service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("300"), "ESPECES"));
+        service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("100"), "CARTE"));
+
+        connecter(StatutUtilisateur.MEDECIN); // lecture seule autorisée
+        ResponseDTO<CaisseJourDTO> reponse = service.getCaisseDuJour(LocalDate.now());
+
+        assertTrue(reponse.succes());
+        assertEquals(new BigDecimal("400.00"), reponse.data().getTotalEncaisse());
+        assertEquals(2, reponse.data().getNombrePaiements());
+        assertEquals(new BigDecimal("300.00"), reponse.data().getTotalParMode().get("ESPECES"));
+        assertEquals(new BigDecimal("100.00"), reponse.data().getTotalParMode().get("CARTE"));
+        assertEquals(0, reponse.data().getTotalParMode().get("VIREMENT").signum());
+    }
+
+    /** Faux repository en mémoire : les factures de la liste, les paiements ajoutés à montantPaye. */
+    private final class FakeFactureRepository implements FactureRepository {
+        private final List<PaiementDTO> paiements = new ArrayList<>();
+
+        @Override public List<FactureDTO> findFacturesAvecPaiements(Long patientId) { return factures; }
+
+        @Override public FactureDTO findFactureAvecPaiements(Long factureId) {
+            return factures.stream().filter(f -> f.getId().equals(factureId)).findFirst()
+                    .map(f -> FactureDTO.builder().id(f.getId()).patientId(1L).dateFacture(f.getDateFacture())
+                            .montantTotal(f.getMontantTotal()).montantPaye(f.getMontantPaye()).statut(f.getStatut()).build())
+                    .orElse(null);
+        }
+
+        @Override public void enregistrerPaiement(Long factureId, BigDecimal montant, LocalDate date, String mode) {
+            FactureDTO f = factures.stream().filter(x -> x.getId().equals(factureId)).findFirst().orElseThrow();
+            if (!"VALIDEE".equals(f.getStatut())) throw new IllegalStateException("Seule une facture validée peut être encaissée.");
+            f.setMontantPaye(f.getMontantPaye().add(montant));
+            if (f.getMontantPaye().compareTo(f.getMontantTotal()) >= 0) f.setStatut("PAYEE");
+            paiements.add(PaiementDTO.builder().id((long) paiements.size() + 1).factureId(factureId)
+                    .patient("Youssef Alami").datePaiement(date).montant(montant).modePaiement(mode).build());
+        }
+
+        @Override public List<PaiementDTO> findPaiementsDuJour(LocalDate date) {
+            return paiements.stream().filter(p -> p.getDatePaiement().equals(date)).toList();
+        }
+    }
+
     private static final class FakePatientRepository implements PatientRepository {
         @Override public Patient findById(Long id) {
+            if (id == 2L) return Patient.builder().id(2L).nom("Archive").prenom("Patient").archive(true).build();
             return id == 1L ? Patient.builder().id(1L).nom("Alami").prenom("Youssef").build() : null;
         }
         @Override public Patient save(Patient patient) { throw new UnsupportedOperationException(); }

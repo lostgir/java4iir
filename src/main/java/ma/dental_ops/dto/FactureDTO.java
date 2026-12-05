@@ -11,6 +11,9 @@ import java.time.LocalDate;
 @Builder
 public class FactureDTO {
     private Long id;
+    /** Numéro attribué par la facturation (FAC-2026-00001). */
+    private String numero;
+    private Long patientId;
     private LocalDate dateFacture;
     private BigDecimal montantTotal;
     private BigDecimal montantPaye;

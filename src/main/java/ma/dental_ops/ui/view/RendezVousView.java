@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.function.Function;
 
 /** US-05 : agenda d'une journée, planification sans chevauchement, déplacement, confirmation, annulation. */
@@ -21,9 +22,14 @@ public class RendezVousView extends JFrame {
     private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final RendezVousController controller;
-    private final JTextField champDate = new JTextField(10);
+    private static final DateTimeFormatter FORMAT_JOUR =
+            DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", java.util.Locale.FRANCE);
+
+    private final JTextField champDate = Charte.champ(new JTextField(9));
+    private final JLabel libelleJour = new JLabel();
+    private final JLabel compteur = new JLabel(" ");
     private final DefaultTableModel model = new DefaultTableModel(
-            new Object[]{"ID RDV", "Heure", "Fin", "Patient", "Statut"}, 0) {
+            new Object[]{"N° RDV", "Début", "Fin", "Patient", "Statut"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable table = new JTable(model);
@@ -32,7 +38,8 @@ public class RendezVousView extends JFrame {
     public RendezVousView(RendezVousController controller) {
         this.controller = controller;
         setTitle("DentalSoft - Rendez-vous");
-        setSize(900, 540);
+        setSize(980, 620);
+        setMinimumSize(new Dimension(820, 520));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         construire();
@@ -40,33 +47,75 @@ public class RendezVousView extends JFrame {
     }
 
     private void construire() {
-        JPanel haut = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton veille = new JButton("<");
-        JButton lendemain = new JButton(">");
-        JButton aujourdhui = new JButton("Aujourd'hui");
-        JButton afficher = new JButton("Afficher");
-        haut.add(new JLabel("Jour (jj/mm/aaaa) :"));
-        haut.add(veille);
-        haut.add(champDate);
-        haut.add(lendemain);
-        haut.add(afficher);
-        haut.add(aujourdhui);
+        JPanel zone = Charte.zoneTravail();
+
+        // --- En-tête : titre + bouton principal (maquette E-08) ---
+        JButton nouveau = Charte.boutonPrincipal("+  Nouveau rendez-vous");
+        nouveau.addActionListener(e -> planifier());
+        JPanel entete = new JPanel(new BorderLayout());
+        entete.setOpaque(false);
+        entete.add(Charte.enTete("Rendez-vous",
+                "Agenda du jour · créneaux de " + RendezVousServiceImpl.DUREE_MINUTES
+                        + " min, sans chevauchement"), BorderLayout.CENTER);
+        JPanel droite = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 6));
+        droite.setOpaque(false);
+        droite.add(nouveau);
+        entete.add(droite, BorderLayout.EAST);
+
+        // --- Navigation par jour ---
+        JButton veille = Charte.boutonSecondaire("<");
+        JButton lendemain = Charte.boutonSecondaire(">");
+        JButton aujourdhui = Charte.boutonSecondaire("Aujourd'hui");
+        JButton afficher = Charte.boutonSecondaire("Afficher");
+        veille.setToolTipText("Jour précédent");
+        lendemain.setToolTipText("Jour suivant");
         veille.addActionListener(e -> { jour = jour.minusDays(1); charger(); });
         lendemain.addActionListener(e -> { jour = jour.plusDays(1); charger(); });
         aujourdhui.addActionListener(e -> { jour = LocalDate.now(); charger(); });
         afficher.addActionListener(e -> lireDateEtCharger());
         champDate.addActionListener(e -> lireDateEtCharger());
-        add(haut, BorderLayout.NORTH);
+        champDate.setToolTipText("jj/mm/aaaa");
+        libelleJour.setFont(Charte.POLICE_TITRE.deriveFont(17f));
+        libelleJour.setForeground(Charte.BLEU_PETROLE);
+        compteur.setFont(Charte.POLICE);
+        compteur.setForeground(Charte.TEXTE_SECONDAIRE);
 
+        JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        navigation.setOpaque(false);
+        navigation.add(veille);
+        navigation.add(libelleJour);
+        navigation.add(lendemain);
+        navigation.add(Box.createHorizontalStrut(12));
+        navigation.add(aujourdhui);
+        navigation.add(Box.createHorizontalStrut(12));
+        navigation.add(Charte.libelle("Aller au"));
+        navigation.add(champDate);
+        navigation.add(afficher);
+
+        JPanel haut = new JPanel(new BorderLayout(0, 12));
+        haut.setOpaque(false);
+        haut.add(entete, BorderLayout.NORTH);
+        haut.add(navigation, BorderLayout.CENTER);
+        zone.add(haut, BorderLayout.NORTH);
+
+        // --- Agenda du jour ---
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        JScrollPane agenda = Charte.tableau(table);
+        Charte.badgeStatut(table, 4);
+        table.getColumnModel().getColumn(0).setMaxWidth(80);
+        table.getColumnModel().getColumn(1).setMaxWidth(90);
+        table.getColumnModel().getColumn(2).setMaxWidth(90);
+        table.getColumnModel().getColumn(4).setPreferredWidth(140);
+        table.getColumnModel().getColumn(4).setMaxWidth(170);
+        zone.add(agenda, BorderLayout.CENTER);
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton nouveau = new JButton("Nouveau rendez-vous");
-        JButton deplacer = new JButton("Déplacer");
-        JButton confirmer = new JButton("Confirmer");
-        JButton annuler = new JButton("Annuler le RDV");
-        nouveau.addActionListener(e -> planifier());
+        // --- Actions sur le RDV sélectionné + légende ---
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        actions.setOpaque(false);
+        JButton deplacer = Charte.boutonSecondaire("Déplacer");
+        JButton confirmer = Charte.boutonSecondaire("Confirmer");
+        JButton annuler = Charte.boutonSecondaire("Annuler le RDV");
+        annuler.setForeground(Charte.ROUGE);
         deplacer.addActionListener(e -> deplacer());
         confirmer.addActionListener(e -> agirSurSelection(controller::confirmer));
         annuler.addActionListener(e -> {
@@ -75,12 +124,34 @@ public class RendezVousView extends JFrame {
                 agirSurSelection(controller::annuler);
             }
         });
-        actions.add(nouveau);
+        actions.add(Charte.libelle("Rendez-vous sélectionné :"));
         actions.add(deplacer);
         actions.add(confirmer);
         actions.add(annuler);
-        actions.add(new JLabel("   Durée d'un RDV : " + RendezVousServiceImpl.DUREE_MINUTES + " min"));
-        add(actions, BorderLayout.SOUTH);
+
+        JPanel legende = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        legende.setOpaque(false);
+        legende.add(compteur);
+        legende.add(pastille("Planifié", Charte.ORANGE));
+        legende.add(pastille("Confirmé", Charte.VERT));
+        legende.add(pastille("Annulé / absent", Charte.ROUGE));
+
+        JPanel bas = new JPanel(new BorderLayout());
+        bas.setOpaque(false);
+        bas.add(actions, BorderLayout.WEST);
+        bas.add(legende, BorderLayout.EAST);
+        zone.add(bas, BorderLayout.SOUTH);
+
+        setContentPane(zone);
+    }
+
+    /** Élément de légende : rond coloré + libellé. */
+    private static JLabel pastille(String texte, Color couleur) {
+        JLabel l = new JLabel(String.format("<html><span style='color:#%06X'>&#9679;</span>&nbsp;%s</html>",
+                couleur.getRGB() & 0xFFFFFF, texte));
+        l.setFont(Charte.POLICE);
+        l.setForeground(Charte.TEXTE);
+        return l;
     }
 
     private void lireDateEtCharger() {
@@ -94,13 +165,18 @@ public class RendezVousView extends JFrame {
 
     private void charger() {
         champDate.setText(jour.format(FORMAT_DATE));
+        String texteJour = jour.format(FORMAT_JOUR);
+        libelleJour.setText(Character.toUpperCase(texteJour.charAt(0)) + texteJour.substring(1)
+                + (jour.equals(LocalDate.now()) ? "  (aujourd'hui)" : ""));
         try {
             model.setRowCount(0);
-            for (RendezVousDuJour rdv : controller.agenda(jour)) {
+            List<RendezVousDuJour> agenda = controller.agenda(jour);
+            for (RendezVousDuJour rdv : agenda) {
                 model.addRow(new Object[]{rdv.rendezVousId(), rdv.heure(),
                         rdv.heure().plusMinutes(RendezVousServiceImpl.DUREE_MINUTES),
                         rdv.prenom() + " " + rdv.nom(), rdv.statut()});
             }
+            compteur.setText(agenda.size() + " rendez-vous");
         } catch (RuntimeException ex) {
             erreur(ex);
         }
@@ -161,21 +237,22 @@ public class RendezVousView extends JFrame {
 
     /** Demande une date et une heure (créneaux de 30 min) ; renvoie null si annulé. */
     private Creneau demanderCreneau(String titre, JComponent champPatient) {
-        JTextField date = new JTextField(jour.format(FORMAT_DATE), 10);
-        JComboBox<LocalTime> heure = new JComboBox<>();
+        JTextField date = Charte.champ(new JTextField(jour.format(FORMAT_DATE), 10));
+        JComboBox<LocalTime> heure = Charte.champ(new JComboBox<>());
+        if (champPatient != null) Charte.champ(champPatient);
         for (LocalTime h = RendezVousServiceImpl.OUVERTURE; !h.isAfter(RendezVousServiceImpl.DERNIER_CRENEAU);
              h = h.plusMinutes(RendezVousServiceImpl.DUREE_MINUTES)) {
             heure.addItem(h);
         }
 
-        JPanel panel = new JPanel(new GridLayout(0, 2, 6, 6));
+        JPanel panel = new JPanel(new GridLayout(0, 2, 10, 8));
         if (champPatient != null) {
-            panel.add(new JLabel("Patient :"));
+            panel.add(Charte.libelle("Patient"));
             panel.add(champPatient);
         }
-        panel.add(new JLabel("Date (jj/mm/aaaa) :"));
+        panel.add(Charte.libelle("Date (jj/mm/aaaa)"));
         panel.add(date);
-        panel.add(new JLabel("Heure :"));
+        panel.add(Charte.libelle("Heure de début"));
         panel.add(heure);
 
         while (true) {

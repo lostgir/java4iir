@@ -16,6 +16,9 @@ import ma.dental_ops.repository.api.RendezVousRepository;
 import ma.dental_ops.repository.api.UtilisateurRepository;
 import ma.dental_ops.service.api.AuthService;
 import ma.dental_ops.service.api.CaisseService;
+import ma.dental_ops.service.api.ConsultationService;
+import ma.dental_ops.service.api.GestionComptesService;
+import ma.dental_ops.service.api.UtilisateurFormValidator;
 import ma.dental_ops.service.api.ChargeService;
 import ma.dental_ops.service.api.DashboardService;
 import ma.dental_ops.service.api.FileAttenteService;
@@ -50,11 +53,17 @@ import java.util.Properties;
  */
 public final class ApplicationContext {
 
-    /** Implémentations utilisées quand une clé est absente de application.properties. */
-    private static final Map<String, String> DEFAULTS = Map.of(
-            "service.rendezVous", "ma.dental_ops.service.implementation.RendezVousServiceImpl",
-            "repository.facture", "ma.dental_ops.repository.jdbcMySql.FactureRepositoryImpl",
-            "service.caisse", "ma.dental_ops.service.implementation.CaisseServiceImpl");
+    /**
+     * Implémentations utilisées quand une clé est absente de application.properties :
+     * les fichiers déjà présents sur les postes de l'équipe continuent de fonctionner.
+     */
+    private static final Map<String, String> DEFAULTS = Map.ofEntries(
+            // Caisse : repository.facture = FactureRepository ; la facturation utilise repository.factureDAO
+            Map.entry("repository.facture", "ma.dental_ops.repository.jdbcMySql.FactureRepositoryImpl"),
+            Map.entry("service.caisse", "ma.dental_ops.service.implementation.CaisseServiceImpl"),
+            Map.entry("service.passwordEncoder", "ma.dental_ops.service.implementation.BCryptPasswordEncoder"),
+            Map.entry("service.loginFormValidator", "ma.dental_ops.service.implementation.LoginFormValidatorImpl"),
+            Map.entry("service.rendezVous", "ma.dental_ops.service.implementation.RendezVousServiceImpl"));
 
     private static final ApplicationContext INSTANCE = new ApplicationContext();
 

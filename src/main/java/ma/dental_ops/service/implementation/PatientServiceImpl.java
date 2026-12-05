@@ -63,14 +63,19 @@ public class PatientServiceImpl implements PatientService {
     }
 
     // Création du patient et du dossier dans une seule transaction : tout ou rien (BNF-03)
+    // Le TransactionManager fait le commit si tout réussit, le rollback sinon.
     private Patient enregistrerAvecDossier(Patient patient, Long medecinId) {
         return transactionManager.executeInTransaction(connection -> {
+            // 1. Création du patient
             Patient patientSauve = patientRepository.save(patient, connection);
+
+            // 2. Création du dossier médical, sur la même connexion
             DossierMedical dossier = DossierMedical.builder()
                     .patientId(patientSauve.getId())
                     .medecinId(medecinId)
                     .build();
             dossierRepository.save(dossier, connection);
+
             return patientSauve;
         });
     }

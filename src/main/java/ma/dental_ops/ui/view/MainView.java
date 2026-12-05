@@ -1,8 +1,6 @@
 package ma.dental_ops.ui.view;
 
 import ma.dental_ops.domain.Utilisateur;
-import ma.dental_ops.service.api.ConsultationService;
-import ma.dental_ops.service.api.FacturationService;
 import ma.dental_ops.ui.controller.ActeController;
 import ma.dental_ops.ui.controller.OrdonnanceController;
 import ma.dental_ops.ui.controller.CertificatMedicalController;
@@ -11,6 +9,8 @@ import ma.dental_ops.common.security.Session;
 import ma.dental_ops.config.ApplicationContext;
 import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.service.api.ChargeService;
+import ma.dental_ops.service.api.ConsultationService;
+import ma.dental_ops.service.api.FacturationService;
 import ma.dental_ops.service.api.FileAttenteService;
 import ma.dental_ops.service.api.PatientService;
 import ma.dental_ops.service.api.RendezVousService;
@@ -48,7 +48,7 @@ public class MainView extends JFrame {
         this.onLogout = onLogout;
         this.context = ApplicationContext.getInstance();
         setTitle("DentalSoft - Menu principal");
-        setSize(600, 620);
+        setSize(600, 780);
         setDefaultCloseOperation(onLogout != null ? JFrame.DISPOSE_ON_CLOSE : JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -83,6 +83,7 @@ public class MainView extends JFrame {
         boolean patients = session.peut(Droit.GERER_PATIENTS);
         boolean profil = utilisateurConnecte != null && session.peut(Droit.GERER_PROFIL);
         boolean rendezVous = session.peut(Droit.GERER_AGENDA);
+        boolean caisse = session.peut(Droit.CONSULTER_FINANCES);
         JPanel boutons = new JPanel(new GridLayout(0, 1, 10, 10));
         boutons.setBackground(Color.WHITE);
 
@@ -138,6 +139,15 @@ public class MainView extends JFrame {
             styliserBouton(btnAgenda);
             btnAgenda.addActionListener(e -> new AgendaView(context.getBean(AgendaController.class)).setVisible(true));
             boutons.add(btnAgenda);
+        }
+        if (caisse) {
+            JButton btnCaisse = new JButton("Caisse");
+            styliserBouton(btnCaisse);
+            btnCaisse.addActionListener(e -> new CaisseView(new CaisseController(
+                    context.getBean(CaisseService.class), context.getBean(PatientService.class)),
+                    () -> new FactureView(context.getBean(FacturationService.class)).setVisible(true))
+                    .setVisible(true));
+            boutons.add(btnCaisse);
         }
         if (profil) {
             JButton btnProfil = new JButton("Mon profil");
