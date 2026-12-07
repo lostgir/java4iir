@@ -23,6 +23,8 @@ import ma.dental_ops.ui.controller.DashboardController;
 import ma.dental_ops.ui.controller.AgendaController;
 import ma.dental_ops.ui.controller.GestionComptesController;
 import ma.dental_ops.ui.view.agenda.AgendaView;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 import ma.dental_ops.ui.view.comptes.ComptesView;
 import ma.dental_ops.ui.controller.PatientController;
 import ma.dental_ops.ui.controller.RendezVousController;
@@ -52,7 +54,8 @@ public class MainView extends JFrame {
         this.onLogout = onLogout;
         this.context = ApplicationContext.getInstance();
         setTitle("DentalSoft - Menu principal");
-        setSize(600, 780);
+        setSize(900, 670);
+        setMinimumSize(new Dimension(760, 480));
         setDefaultCloseOperation(onLogout != null ? JFrame.DISPOSE_ON_CLOSE : JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -60,136 +63,160 @@ public class MainView extends JFrame {
     }
 
     private void initialiserInterface() {
-        JPanel principal = new JPanel(new BorderLayout(20, 20));
-        principal.setBackground(Color.WHITE);
-        principal.setBorder(BorderFactory.createEmptyBorder(40, 40, 40, 40));
-
-        JLabel titre = new JLabel("Bienvenue dans DentalSoft", SwingConstants.CENTER);
-        titre.setFont(new Font("Arial", Font.BOLD, 26));
-        titre.setForeground(new Color(7, 23, 57));
-
-        JLabel sousTitre = new JLabel("Gestion du cabinet dentaire", SwingConstants.CENTER);
-        sousTitre.setFont(new Font("Arial", Font.PLAIN, 16));
-
-        JPanel entete = new JPanel(new GridLayout(2, 1, 5, 5));
-        entete.setBackground(Color.WHITE);
-        entete.add(titre);
-        entete.add(sousTitre);
+        JPanel enTete;
+        if (onLogout != null) {
+            JButton deconnexion = Charte.boutonSecondaire("Se déconnecter", IconeCharte.Type.ALIMENTATION);
+            deconnexion.addActionListener(e -> {
+                dispose();
+                onLogout.run();
+            });
+            enTete = Charte.enTete(IconeCharte.Type.BATIMENT, "Bienvenue dans DentalSoft",
+                    "Gestion du cabinet dentaire", deconnexion);
+        } else {
+            enTete = Charte.enTete(IconeCharte.Type.BATIMENT, "Bienvenue dans DentalSoft",
+                    "Gestion du cabinet dentaire");
+        }
+        JPanel zone = ElementsVue.zoneTravail(enTete);
 
         // Les menus suivent les droits du rôle connecté (§1.4). Masquer un
         // menu ne suffit pas : chaque service vérifie aussi le droit (BNF-01).
         Session session = Session.getInstance();
-        boolean dashboard = session.peut(Droit.CONSULTER_TABLEAU_BORD);
-        boolean charges = session.peut(Droit.GERER_CHARGES);
-        boolean consultations = session.peut(Droit.GERER_CONSULTATIONS);
-        boolean finances = session.peut(Droit.CONSULTER_FINANCES);
-        boolean fileAttente = session.peut(Droit.GERER_AGENDA);
-        boolean patients = session.peut(Droit.GERER_PATIENTS);
-        boolean profil = utilisateurConnecte != null && session.peut(Droit.GERER_PROFIL);
-        boolean rendezVous = session.peut(Droit.GERER_AGENDA);
-        boolean caisse = session.peut(Droit.CONSULTER_FINANCES);
-        JPanel boutons = new JPanel(new GridLayout(0, 1, 10, 10));
-        boutons.setBackground(Color.WHITE);
-
-        // Les entrées du menu servent aussi à la barre latérale du tableau de bord.
         menu.clear();
-        if (finances) {
-            entree("Facturation", () -> new FactureView(
-                    context.getBean(FacturationService.class)).setVisible(true));
-        }
-        if (consultations) {
-            entree("Consultations médicales", () -> new ConsultationView(
-                    context.getBean(ConsultationService.class)).setVisible(true));
-        }
-        if (charges) {
-            entree("Gestion des charges", this::ouvrirCharges);
-        }
-        if (charges && finances) {
-            entree("Rapports financiers", () -> new RapportView(
-                    context.getBean(RapportController.class)).setVisible(true));
-        }
-        if (fileAttente) {
-            entree("File d'attente du jour", this::ouvrirFileAttente);
-        }
-        if (patients) {
-            entree("Gestion des patients", () -> new PatientListView(
+        JPanel accueil = listeMenus();
+        JPanel medical = listeMenus();
+        JPanel finances = listeMenus();
+        JPanel cabinet = listeMenus();
+
+        // --- Accueil et patients ---
+        if (session.peut(Droit.GERER_PATIENTS)) {
+            ajouterMenu(accueil, "Gestion des patients", () -> new PatientListView(
                     new PatientController(context.getBean(PatientService.class), context.getBean(UtilisateurService.class)),
                     new CaisseController(context.getBean(CaisseService.class)))
                     .setVisible(true));
         }
-        if (rendezVous) {
-            entree("Rendez-vous", () -> new RendezVousView(new RendezVousController(
+        if (session.peut(Droit.GERER_AGENDA)) {
+            ajouterMenu(accueil, "Rendez-vous", () -> new RendezVousView(new RendezVousController(
                     context.getBean(RendezVousService.class), context.getBean(PatientService.class)))
                     .setVisible(true));
-            entree("Agenda et indisponibilités",
+            ajouterMenu(accueil, "Agenda et indisponibilités",
                     () -> new AgendaView(context.getBean(AgendaController.class)).setVisible(true));
+            ajouterMenu(accueil, "File d'attente du jour", this::ouvrirFileAttente);
         }
-        if (caisse) {
-            entree("Caisse", () -> new CaisseView(new CaisseController(
-                    context.getBean(CaisseService.class), context.getBean(PatientService.class)),
-                    () -> new FactureView(context.getBean(FacturationService.class)).setVisible(true))
-                    .setVisible(true));
-        }
-        if (profil) {
-            entree("Mon profil", () -> new MonProfilView(this, this.utilisateurConnecte,
-                    context.getBean(UtilisateurController.class), p -> this.utilisateurConnecte = p).setVisible(true));
-        }
-        if (session.peut(Droit.GERER_REFERENTIELS)) {
-            entree("Référentiel des actes",
-                    () -> new ActeView(context.getBean(ActeController.class)).setVisible(true));
+
+        // --- Médical ---
+        if (session.peut(Droit.GERER_CONSULTATIONS)) {
+            ajouterMenu(medical, "Consultations médicales",
+                    () -> new ConsultationView(context.getBean(ConsultationService.class)).setVisible(true));
         }
         if (session.peut(Droit.GERER_DOSSIER_MEDICAL)) {
-            entree("Antécédents médicaux",
+            ajouterMenu(medical, "Antécédents médicaux",
                     () -> new AntecedentView(context.getBean(AntecedentController.class)).setVisible(true));
         }
         if (session.peut(Droit.GERER_DOCUMENTS_MEDICAUX)) {
-            entree("Ordonnances",
+            ajouterMenu(medical, "Ordonnances",
                     () -> new OrdonnanceView(context.getBean(OrdonnanceController.class)).setVisible(true));
-            entree("Certificats médicaux",
+            ajouterMenu(medical, "Certificats médicaux",
                     () -> new CertificatMedicalView(context.getBean(CertificatMedicalController.class)).setVisible(true));
         }
+        if (session.peut(Droit.GERER_REFERENTIELS)) {
+            ajouterMenu(medical, "Référentiel des actes",
+                    () -> new ActeView(context.getBean(ActeController.class)).setVisible(true));
+        }
+
+        // --- Finances ---
+        if (session.peut(Droit.CONSULTER_FINANCES)) {
+            ajouterMenu(finances, "Facturation", this::ouvrirFacturation);
+            ajouterMenu(finances, "Caisse", () -> new CaisseView(new CaisseController(
+                    context.getBean(CaisseService.class), context.getBean(PatientService.class)),
+                    this::ouvrirFacturation).setVisible(true));
+        }
+        if (session.peut(Droit.GERER_CHARGES)) {
+            ajouterMenu(finances, "Gestion des charges", this::ouvrirCharges);
+        }
+        if (session.peut(Droit.GERER_CHARGES) && session.peut(Droit.CONSULTER_FINANCES)) {
+            ajouterMenu(finances, "Rapports financiers",
+                    () -> new RapportView(context.getBean(RapportController.class)).setVisible(true));
+        }
+
+        // --- Cabinet ---
+        if (session.peut(Droit.CONSULTER_TABLEAU_BORD)) {
+            ajouterBouton(cabinet, "Tableau de bord d'activité", this::ouvrirDashboard);
+        }
+        if (utilisateurConnecte != null && session.peut(Droit.GERER_PROFIL)) {
+            ajouterMenu(cabinet, "Mon profil", () -> new MonProfilView(this, this.utilisateurConnecte,
+                    context.getBean(UtilisateurController.class), p -> this.utilisateurConnecte = p).setVisible(true));
+        }
         if (session.peut(Droit.GERER_UTILISATEURS)) {
-            entree("Comptes et paramètres du cabinet",
+            ajouterMenu(cabinet, "Comptes et paramètres du cabinet",
                     () -> new ComptesView(context.getBean(GestionComptesController.class)).setVisible(true));
         }
 
-        if (dashboard) {
-            JButton btnDashboard = new JButton("Tableau de bord d'activité");
-            styliserBouton(btnDashboard);
-            btnDashboard.addActionListener(e -> ouvrirDashboard());
-            boutons.add(btnDashboard);
+        // Deux colonnes indépendantes : chaque carte garde sa hauteur et tout le menu tient sans défilement.
+        Box gauche = Box.createVerticalBox();
+        ajouterSection(gauche, "Accueil et patients", accueil);
+        ajouterSection(gauche, "Finances", finances);
+        Box droite = Box.createVerticalBox();
+        ajouterSection(droite, "Médical", medical);
+        ajouterSection(droite, "Cabinet", cabinet);
+        JPanel sections = new JPanel(new GridLayout(1, 2, 16, 0));
+        sections.setBackground(Charte.FOND);
+        for (Box colonne : new Box[]{gauche, droite}) {
+            JPanel enHaut = new JPanel(new BorderLayout());
+            enHaut.setOpaque(false);
+            enHaut.add(colonne, BorderLayout.NORTH);
+            sections.add(enHaut);
         }
-        menu.forEach((libelle, action) -> {
-            JButton bouton = new JButton(libelle);
-            styliserBouton(bouton);
-            bouton.addActionListener(e -> action.run());
-            boutons.add(bouton);
-        });
-        if (onLogout != null) {
-            JButton btnLogout = new JButton("Se déconnecter");
-            styliserBouton(btnLogout);
-            btnLogout.addActionListener(e -> {
-                dispose();
-                onLogout.run();
-            });
-            boutons.add(btnLogout);
-        }
-
-        principal.add(entete, BorderLayout.NORTH);
-        principal.add(new JScrollPane(boutons), BorderLayout.CENTER);
-        add(principal);
+        JPanel haut = new JPanel(new BorderLayout());
+        haut.setBackground(Charte.FOND);
+        haut.add(sections, BorderLayout.NORTH);
+        JScrollPane defilement = Charte.defilement(haut);
+        defilement.getViewport().setBackground(Charte.FOND);
+        zone.add(defilement, BorderLayout.CENTER);
+        setContentPane(zone);
     }
 
-    private void entree(String libelle, Runnable action) {
-        menu.put(libelle, action);
+    private static JPanel listeMenus() {
+        JPanel liste = new JPanel(new GridLayout(0, 1, 0, 4));
+        liste.setOpaque(false);
+        return liste;
     }
 
-    private void styliserBouton(JButton bouton) {
-        bouton.setFont(new Font("Arial", Font.BOLD, 16));
-        bouton.setBackground(new Color(20, 83, 45));
-        bouton.setForeground(Color.WHITE);
-        bouton.setFocusPainted(false);
-        bouton.setPreferredSize(new Dimension(300, 60));
+    /** Ajoute un écran au menu principal et à la barre latérale du tableau de bord. */
+    private void ajouterMenu(JPanel liste, String texte, Runnable action) {
+        menu.put(texte, action);
+        ajouterBouton(liste, texte, action);
+    }
+
+    private static void ajouterBouton(JPanel liste, String texte, Runnable action) {
+        JButton bouton = Charte.boutonSecondaire(texte, IconeCharte.Type.CHEVRON_DROITE);
+        bouton.setHorizontalAlignment(SwingConstants.LEFT);
+        bouton.addActionListener(e -> action.run());
+        liste.add(bouton);
+    }
+
+    /** Ajoute une carte de menus ; rien si le rôle n'a accès à aucun menu de la section. */
+    private static void ajouterSection(Box colonne, String titre, JPanel liste) {
+        if (liste.getComponentCount() == 0) {
+            return;
+        }
+        JLabel t = new JLabel(titre);
+        t.setFont(Charte.TITRE_CARTE);
+        t.setForeground(Charte.PETROLE);
+        JPanel contenu = new JPanel(new BorderLayout(0, 10));
+        contenu.setOpaque(false);
+        contenu.add(t, BorderLayout.NORTH);
+        contenu.add(liste, BorderLayout.CENTER);
+        JPanel carte = Charte.carte(14);
+        carte.setLayout(new BorderLayout());
+        carte.add(contenu, BorderLayout.NORTH);
+        if (colonne.getComponentCount() > 0) {
+            colonne.add(Box.createVerticalStrut(12));
+        }
+        colonne.add(carte);
+    }
+
+    private void ouvrirFacturation() {
+        new FactureView(context.getBean(FacturationService.class)).setVisible(true);
     }
 
     private void ouvrirFileAttente() {

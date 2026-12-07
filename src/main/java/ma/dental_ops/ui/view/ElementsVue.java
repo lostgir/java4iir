@@ -11,7 +11,7 @@ import java.awt.*;
 import java.util.function.BooleanSupplier;
 
 /**
- * Assemblages communs aux écrans Caisse, Situation financière, Rendez-vous et Patient.
+ * Assemblages communs aux écrans Caisse, Situation financière, Rendez-vous, Patients et menu principal.
  * Les couleurs, polices et composants viennent tous du kit {@link Charte}.
  */
 final class ElementsVue {
@@ -169,7 +169,7 @@ final class ElementsVue {
         }
     }
 
-    /** Affiche la colonne Statut (facture ou rendez-vous) avec le badge du kit. */
+    /** Affiche la colonne Statut (facture, rendez-vous ou patient) avec le badge du kit. */
     static void badgeStatut(JTable table, int colonne) {
         Badge badge = new Badge();
         table.getColumnModel().getColumn(colonne).setCellRenderer((t, valeur, selection, focus, ligne, col) ->
@@ -184,6 +184,8 @@ final class ElementsVue {
             case "VALIDEE" -> badge.configurer("Validée", Charte.TURQUOISE_CLAIR, Charte.TURQUOISE);
             case "PAYEE" -> badge.configurer("Payée", Charte.VERT_CLAIR, Charte.VERT);
             case "ANNULEE" -> badge.configurer("Annulée", Charte.ROUGE_CLAIR, Charte.ROUGE);
+            // Patients
+            case "Actif" -> badge.configurer(statut, Charte.VERT_CLAIR, Charte.VERT);
             // Rendez-vous
             case "PLANIFIE" -> badge.configurer("Planifié", Charte.BLEU_CLAIR, Charte.BLEU);
             case "CONFIRME" -> badge.configurer("Confirmé", Charte.VERT_CLAIR, Charte.VERT);
