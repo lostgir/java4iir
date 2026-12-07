@@ -3,6 +3,8 @@ package ma.dental_ops.ui.view;
 import ma.dental_ops.dto.FactureDTO;
 import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.SituationFinanciereDTO;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -37,27 +39,26 @@ public class SituationFinanciereView extends JDialog {
         super(parent, "Situation financière - " + patient, ModalityType.APPLICATION_MODAL);
         this.chargement = chargement;
 
-        JPanel zone = Charte.zoneTravail();
-        zone.add(Charte.enTete("Situation financière", patient + " · consultation en lecture seule"),
-                BorderLayout.NORTH);
+        JPanel zone = ElementsVue.zoneTravail(Charte.enTete(IconeCharte.Type.UTILISATEURS,
+                "Situation financière", patient + " · consultation en lecture seule"));
 
         // --- Indicateurs : facturé (bleu pétrole), réglé (vert), reste (rouge), impayées (orange) ---
         JPanel totaux = new JPanel(new GridLayout(1, 4, 12, 0));
         totaux.setOpaque(false);
-        totaux.add(Charte.carteIndicateur("Total facturé", totalFacture, Charte.BLEU_PETROLE));
-        totaux.add(Charte.carteIndicateur("Total réglé", totalPaye, Charte.VERT));
-        totaux.add(Charte.carteIndicateur("Reste à régler", reste, Charte.ROUGE));
-        totaux.add(Charte.carteIndicateur("Factures impayées", impayees, Charte.ORANGE));
+        totaux.add(ElementsVue.indicateur("Total facturé", totalFacture, Charte.PETROLE));
+        totaux.add(ElementsVue.indicateur("Total réglé", totalPaye, Charte.VERT));
+        totaux.add(ElementsVue.indicateur("Reste à régler", reste, Charte.ROUGE));
+        totaux.add(ElementsVue.indicateur("Factures impayées", impayees, Charte.ORANGE));
 
         // --- Détail des factures ---
         JTable table = new JTable(model);
         table.setRowSelectionAllowed(true);
-        JScrollPane liste = Charte.tableau(table);
-        Charte.alignerADroite(table, 2, 3, 4);
-        Charte.badgeStatut(table, 5);
+        JComponent liste = ElementsVue.tableau(table);
+        ElementsVue.alignerADroite(table, 2, 3, 4);
+        ElementsVue.badgeStatut(table, 5);
         JLabel titreListe = Charte.libelle("Historique des factures");
-        titreListe.setFont(Charte.POLICE_GRAS.deriveFont(15f));
-        titreListe.setForeground(Charte.BLEU_PETROLE);
+        titreListe.setFont(Charte.TITRE_CARTE);
+        titreListe.setForeground(Charte.PETROLE);
         JPanel blocListe = new JPanel(new BorderLayout(0, 8));
         blocListe.setOpaque(false);
         blocListe.add(titreListe, BorderLayout.NORTH);
@@ -70,15 +71,15 @@ public class SituationFinanciereView extends JDialog {
         zone.add(centre, BorderLayout.CENTER);
 
         // --- Bas : message du service + boutons ---
-        JButton actualiser = Charte.boutonPrincipal("Actualiser");
-        JButton fermer = Charte.boutonSecondaire("Fermer");
+        JButton actualiser = Charte.boutonPrincipal("Actualiser", null);
+        JButton fermer = Charte.boutonSecondaire("Fermer", null);
         actualiser.addActionListener(e -> charger());
         fermer.addActionListener(e -> dispose());
         JPanel boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         boutons.setOpaque(false);
         boutons.add(fermer);
         boutons.add(actualiser);
-        message.setFont(Charte.POLICE);
+        message.setFont(Charte.TEXTE_NORMAL);
         JPanel bas = new JPanel(new BorderLayout());
         bas.setOpaque(false);
         bas.add(message, BorderLayout.CENTER);
