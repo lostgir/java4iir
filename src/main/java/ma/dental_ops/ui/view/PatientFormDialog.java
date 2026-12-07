@@ -3,6 +3,8 @@ package ma.dental_ops.ui.view;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.PatientRequestDTO;
 import ma.dental_ops.dto.PatientSecretariatDTO;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import java.awt.*;
@@ -19,10 +21,10 @@ public class PatientFormDialog extends JDialog {
     private final JTextField prenom = Charte.champ(new JTextField(24));
     private final JTextField telephone = Charte.champ(new JTextField(24));
     private final JTextField email = Charte.champ(new JTextField(24));
-    private final JComboBox<MedecinItem> medecin = Charte.champ(new JComboBox<>());
-    private final JLabel erreurNom = Charte.zoneErreur();
-    private final JLabel erreurPrenom = Charte.zoneErreur();
-    private final JLabel erreurMedecin = Charte.zoneErreur();
+    private final JComboBox<MedecinItem> medecin = new JComboBox<>();
+    private final JLabel erreurNom = Charte.erreur();
+    private final JLabel erreurPrenom = Charte.erreur();
+    private final JLabel erreurMedecin = Charte.erreur();
     private final Long patientId;
     private boolean valide;
 
@@ -52,14 +54,13 @@ public class PatientFormDialog extends JDialog {
     }
 
     private void construire(boolean creation) {
-        JPanel zone = Charte.zoneTravail();
-        zone.add(Charte.enTete(
+        JPanel zone = ElementsVue.zoneTravail(Charte.enTete(IconeCharte.Type.UTILISATEURS,
                 creation ? "Nouveau patient" : "Modifier le patient",
                 creation ? "Le dossier médical est créé en même temps que le patient."
-                         : "Patient n° " + patientId + " · les champs marqués * sont obligatoires."),
-                BorderLayout.NORTH);
+                         : "Patient n° " + patientId + " · les champs marqués * sont obligatoires."));
 
-        JPanel form = Charte.carte(new GridBagLayout());
+        JPanel form = Charte.carte(18);
+        form.setLayout(new GridBagLayout());
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
         c.fill = GridBagConstraints.HORIZONTAL;
@@ -69,12 +70,13 @@ public class PatientFormDialog extends JDialog {
         ligne = ajouter(form, c, ligne, "Téléphone", telephone, null);
         ligne = ajouter(form, c, ligne, "E-mail", email, null);
         if (creation) {
+            Charte.liste(medecin);
             ajouter(form, c, ligne, "Médecin référent *", medecin, erreurMedecin);
         }
         zone.add(form, BorderLayout.CENTER);
 
-        JButton enregistrer = Charte.boutonPrincipal(creation ? "Créer le patient et son dossier" : "Enregistrer");
-        JButton annuler = Charte.boutonSecondaire("Annuler");
+        JButton enregistrer = Charte.boutonPrincipal(creation ? "Créer le patient et son dossier" : "Enregistrer", null);
+        JButton annuler = Charte.boutonSecondaire("Annuler", null);
         enregistrer.addActionListener(e -> {
             if (verifier(creation)) {
                 valide = true;
@@ -128,7 +130,7 @@ public class PatientFormDialog extends JDialog {
         // Même espacement pour toutes les lignes : une zone d'erreur (vide) sous chaque champ
         c.gridy = ligne + 1;
         c.insets = new Insets(2, 2, 2, 0);
-        form.add(erreur != null ? erreur : Charte.zoneErreur(), c);
+        form.add(erreur != null ? erreur : Charte.erreur(), c);
         return ligne + 2;
     }
 

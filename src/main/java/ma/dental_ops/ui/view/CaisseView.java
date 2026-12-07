@@ -10,6 +10,8 @@ import ma.dental_ops.dto.PatientSecretariatDTO;
 import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.SituationFinanciereDTO;
 import ma.dental_ops.ui.controller.CaisseController;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -77,16 +79,14 @@ public class CaisseView extends JFrame {
         this.controller = controller;
         this.ouvrirFacturation = ouvrirFacturation;
         setTitle("DentalSoft - Caisse");
-        setSize(1180, 700);
-        setMinimumSize(new Dimension(980, 600));
+        setSize(1240, 680);
+        setMinimumSize(new Dimension(1200, 620));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
-        JPanel zone = Charte.zoneTravail();
-        zone.add(entete(), BorderLayout.NORTH);
+        JPanel zone = ElementsVue.zoneTravail(entete());
 
-        JTabbedPane onglets = new JTabbedPane();
-        onglets.setFont(Charte.POLICE_GRAS);
+        JTabbedPane onglets = ElementsVue.onglets();
         onglets.addTab("Factures patient", ongletFactures());
         onglets.addTab("Encaissements du jour", ongletJour());
         onglets.addChangeListener(e -> { if (onglets.getSelectedIndex() == 1) chargerJour(); });
@@ -102,22 +102,17 @@ public class CaisseView extends JFrame {
     // Construction
     // =================================================================
 
-    private JComponent entete() {
-        JPanel entete = new JPanel(new BorderLayout());
-        entete.setOpaque(false);
-        entete.add(Charte.enTete("Caisse", gestion
+    private JPanel entete() {
+        String sousTitre = gestion
                 ? "Encaissement des factures validées et suivi des paiements"
-                : "Consultation de la facturation (lecture seule)"), BorderLayout.CENTER);
-        if (ouvrirFacturation != null) {
-            JButton facturation = Charte.boutonSecondaire("Facturation");
-            facturation.setToolTipText("Générer, valider ou annuler une facture");
-            facturation.addActionListener(e -> ouvrirFacturation.run());
-            JPanel droite = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 6));
-            droite.setOpaque(false);
-            droite.add(facturation);
-            entete.add(droite, BorderLayout.EAST);
+                : "Consultation de la facturation (lecture seule)";
+        if (ouvrirFacturation == null) {
+            return Charte.enTete(IconeCharte.Type.BATIMENT, "Caisse", sousTitre);
         }
-        return entete;
+        JButton facturation = Charte.boutonSecondaire("Facturation", null);
+        facturation.setToolTipText("Générer, valider ou annuler une facture");
+        facturation.addActionListener(e -> ouvrirFacturation.run());
+        return Charte.enTete(IconeCharte.Type.BATIMENT, "Caisse", sousTitre, facturation);
     }
 
     private JComponent ongletFactures() {
@@ -125,7 +120,7 @@ public class CaisseView extends JFrame {
         JPanel gauche = new JPanel(new BorderLayout(0, 8));
         gauche.setOpaque(false);
         gauche.setBorder(BorderFactory.createEmptyBorder(12, 0, 0, 8));
-        JButton chercher = Charte.boutonSecondaire("Rechercher");
+        JButton chercher = Charte.boutonSecondaire("Rechercher", null);
         chercher.addActionListener(e -> chargerPatients());
         recherche.addActionListener(e -> chargerPatients());
         recherche.setToolTipText("Nom ou téléphone");
@@ -135,8 +130,8 @@ public class CaisseView extends JFrame {
         barre.add(recherche, BorderLayout.CENTER);
         barre.add(chercher, BorderLayout.EAST);
         patientsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        JScrollPane listePatients = Charte.tableau(patientsTable);
-        patientsTable.getColumnModel().getColumn(0).setMaxWidth(50);
+        JComponent listePatients = ElementsVue.tableau(patientsTable);
+        ElementsVue.largeurs(patientsTable, 40, 85, 85, 115);
         patientsTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) chargerSituation();
         });
@@ -147,31 +142,32 @@ public class CaisseView extends JFrame {
         JPanel droite = new JPanel(new BorderLayout(0, 12));
         droite.setOpaque(false);
         droite.setBorder(BorderFactory.createEmptyBorder(12, 8, 0, 0));
-        patientTitre.setFont(Charte.POLICE_TITRE.deriveFont(18f));
-        patientTitre.setForeground(Charte.BLEU_PETROLE);
+        patientTitre.setFont(Charte.TITRE_CARTE);
+        patientTitre.setForeground(Charte.PETROLE);
 
         JPanel cartes = new JPanel(new GridLayout(1, 4, 10, 0));
         cartes.setOpaque(false);
-        cartes.add(Charte.carteIndicateur("Total facturé", totalFacture, Charte.BLEU_PETROLE));
-        cartes.add(Charte.carteIndicateur("Total réglé", totalPaye, Charte.VERT));
-        cartes.add(Charte.carteIndicateur("Reste à régler", reste, Charte.ROUGE));
-        cartes.add(Charte.carteIndicateur("Factures impayées", impayees, Charte.ORANGE));
+        cartes.add(ElementsVue.indicateur("Total facturé", totalFacture, Charte.PETROLE));
+        cartes.add(ElementsVue.indicateur("Total réglé", totalPaye, Charte.VERT));
+        cartes.add(ElementsVue.indicateur("Reste à régler", reste, Charte.ROUGE));
+        cartes.add(ElementsVue.indicateur("Factures impayées", impayees, Charte.ORANGE));
         JPanel haut = new JPanel(new BorderLayout(0, 10));
         haut.setOpaque(false);
         haut.add(patientTitre, BorderLayout.NORTH);
         haut.add(cartes, BorderLayout.CENTER);
 
         facturesTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        JScrollPane listeFactures = Charte.tableau(facturesTable);
-        Charte.alignerADroite(facturesTable, 3, 4, 5);
-        Charte.badgeStatut(facturesTable, 6);
+        JComponent listeFactures = ElementsVue.tableau(facturesTable);
+        ElementsVue.alignerADroite(facturesTable, 3, 4, 5);
+        ElementsVue.badgeStatut(facturesTable, 6);
         facturesTable.removeColumn(facturesTable.getColumnModel().getColumn(COL_ID));
+        ElementsVue.largeurs(facturesTable, 140, 100, 130, 120, 130, 105);
         facturesTable.getSelectionModel().addListSelectionListener(e -> majBoutons());
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         actions.setOpaque(false);
         if (gestion) {
-            btnEncaisser = Charte.boutonPrincipal("Encaisser un paiement");
+            btnEncaisser = Charte.boutonPrincipal("Encaisser un paiement", null);
             btnEncaisser.addActionListener(e -> encaisser());
             actions.add(btnEncaisser);
         } else {
@@ -179,10 +175,10 @@ public class CaisseView extends JFrame {
             lecture.setForeground(Charte.TEXTE_SECONDAIRE);
             actions.add(lecture);
         }
-        JButton actualiser = Charte.boutonSecondaire("Actualiser");
+        JButton actualiser = Charte.boutonSecondaire("Actualiser", null);
         actualiser.addActionListener(e -> chargerSituation());
         actions.add(actualiser);
-        messagePatient.setFont(Charte.POLICE);
+        messagePatient.setFont(Charte.TEXTE_NORMAL);
         JPanel bas = new JPanel(new BorderLayout(0, 6));
         bas.setOpaque(false);
         bas.add(actions, BorderLayout.NORTH);
@@ -204,17 +200,17 @@ public class CaisseView extends JFrame {
         panneau.setBackground(Charte.FOND);
         panneau.setBorder(BorderFactory.createEmptyBorder(12, 8, 8, 8));
 
-        JButton veille = Charte.boutonSecondaire("<");
-        JButton lendemain = Charte.boutonSecondaire(">");
-        JButton aujourdhui = Charte.boutonSecondaire("Aujourd'hui");
-        JButton afficher = Charte.boutonSecondaire("Afficher");
+        JButton veille = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_GAUCHE);
+        JButton lendemain = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_DROITE);
+        JButton aujourdhui = Charte.boutonSecondaire("Aujourd'hui", null);
+        JButton afficher = Charte.boutonSecondaire("Afficher", null);
         veille.addActionListener(e -> { jour = jour.minusDays(1); chargerJour(); });
         lendemain.addActionListener(e -> { jour = jour.plusDays(1); chargerJour(); });
         aujourdhui.addActionListener(e -> { jour = LocalDate.now(); chargerJour(); });
         afficher.addActionListener(e -> lireDateEtCharger());
         champDate.addActionListener(e -> lireDateEtCharger());
-        libelleJour.setFont(Charte.POLICE_TITRE.deriveFont(17f));
-        libelleJour.setForeground(Charte.BLEU_PETROLE);
+        libelleJour.setFont(Charte.TITRE_CARTE);
+        libelleJour.setForeground(Charte.PETROLE);
         JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         navigation.setOpaque(false);
         navigation.add(veille);
@@ -229,19 +225,19 @@ public class CaisseView extends JFrame {
 
         JPanel cartes = new JPanel(new GridLayout(1, 4, 10, 0));
         cartes.setOpaque(false);
-        cartes.add(Charte.carteIndicateur("Total encaissé", jourTotal, Charte.VERT));
-        cartes.add(Charte.carteIndicateur(ModePaiement.ESPECES.getLibelle(), jourEspeces, Charte.BLEU_PETROLE));
-        cartes.add(Charte.carteIndicateur(ModePaiement.CARTE.getLibelle(), jourCarte, Charte.BLEU_PETROLE));
-        cartes.add(Charte.carteIndicateur(ModePaiement.VIREMENT.getLibelle(), jourVirement, Charte.BLEU_PETROLE));
+        cartes.add(ElementsVue.indicateur("Total encaissé", jourTotal, Charte.VERT));
+        cartes.add(ElementsVue.indicateur(ModePaiement.ESPECES.getLibelle(), jourEspeces, Charte.PETROLE));
+        cartes.add(ElementsVue.indicateur(ModePaiement.CARTE.getLibelle(), jourCarte, Charte.PETROLE));
+        cartes.add(ElementsVue.indicateur(ModePaiement.VIREMENT.getLibelle(), jourVirement, Charte.PETROLE));
         JPanel haut = new JPanel(new BorderLayout(0, 12));
         haut.setOpaque(false);
         haut.add(navigation, BorderLayout.NORTH);
         haut.add(cartes, BorderLayout.CENTER);
 
         JTable paiementsTable = new JTable(paiementsModel);
-        JScrollPane liste = Charte.tableau(paiementsTable);
-        Charte.alignerADroite(paiementsTable, 4);
-        messageJour.setFont(Charte.POLICE);
+        JComponent liste = ElementsVue.tableau(paiementsTable);
+        ElementsVue.alignerADroite(paiementsTable, 4);
+        messageJour.setFont(Charte.TEXTE_NORMAL);
 
         panneau.add(haut, BorderLayout.NORTH);
         panneau.add(liste, BorderLayout.CENTER);
