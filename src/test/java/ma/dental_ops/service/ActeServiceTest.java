@@ -107,6 +107,65 @@ public class ActeServiceTest extends TestCase {
         assertRefuse(() -> service.afficherTousLesActes());
     }
 
+    // ----- règle : acte inactif refusé -----
+
+    public void testNouvelActeActifParDefaut() {
+        Acte acte = acte("Soin", "100", 20);
+        acte.setActif(null);
+
+        assertTrue(service.ajouterActe(acte).getActif());
+    }
+
+    public void testActeActifUtilisable() {
+        Acte acte = service.ajouterActe(acte("Soin", "100", 20));
+
+        assertEquals(acte.getId(), service.exigerActeActif(acte.getId()).getId());
+    }
+
+    public void testActeInactifRefuse() {
+        Acte acte = acte("Ancien soin", "100", 20);
+        acte.setActif(false);
+        Long id = service.ajouterActe(acte).getId();
+
+        try {
+            service.exigerActeActif(id);
+            fail("Un acte inactif doit être refusé.");
+        } catch (IllegalStateException attendu) {
+            assertEquals(ActeServiceImpl.MESSAGE_ACTE_INACTIF, attendu.getMessage());
+        }
+    }
+
+    public void testActeDesactiveDevientRefuse() {
+        Acte acte = service.ajouterActe(acte("Soin", "100", 20));
+        acte.setActif(false);
+        service.modifierActe(acte);
+
+        try {
+            service.exigerActeActif(acte.getId());
+            fail("Un acte désactivé doit être refusé.");
+        } catch (IllegalStateException attendu) {
+            assertEquals(ActeServiceImpl.MESSAGE_ACTE_INACTIF, attendu.getMessage());
+        }
+    }
+
+    public void testActesInactifsAbsentsDeLaListeProposee() {
+        service.ajouterActe(acte("Actif", "100", 20));
+        Acte inactif = acte("Inactif", "100", 20);
+        inactif.setActif(false);
+        service.ajouterActe(inactif);
+
+        List<Acte> proposes = service.afficherActesActifs();
+
+        assertEquals(1, proposes.size());
+        assertEquals("Actif", proposes.get(0).getLibelle());
+        assertEquals(2, service.afficherTousLesActes().size());
+    }
+
+    public void testActeIntrouvableOuSansIdPourUtilisation() {
+        assertInvalide(() -> service.exigerActeActif(null), "ID obligatoire");
+        assertInvalide(() -> service.exigerActeActif(99L), "Acte introuvable");
+    }
+
     // ----- outils -----
 
     private static Acte acte(String libelle, String prix, Integer duree) {
@@ -176,7 +235,7 @@ public class ActeServiceTest extends TestCase {
 
         private static Acte copie(Acte a) {
             return Acte.builder().id(a.getId()).libelle(a.getLibelle()).description(a.getDescription())
-                    .prix(a.getPrix()).dureeMinutes(a.getDureeMinutes()).build();
+                    .prix(a.getPrix()).dureeMinutes(a.getDureeMinutes()).actif(a.getActif()).build();
         }
     }
 }

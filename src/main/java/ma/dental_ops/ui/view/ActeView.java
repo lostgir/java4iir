@@ -21,6 +21,7 @@ public class ActeView extends JFrame {
     private JTextField txtPrix;
     private JTextField txtDuree;
     private JTextArea txtDescription;
+    private JCheckBox chkActif;
 
     private JTable table;
     private DefaultTableModel model;
@@ -64,6 +65,15 @@ public class ActeView extends JFrame {
         ajouterChamp(champs, gbc, "Prix (MAD)", txtPrix, 1);
         ajouterChamp(champs, gbc, "Durée (minutes)", txtDuree, 2);
 
+        chkActif = new JCheckBox("Acte actif (proposé en consultation)", true);
+        chkActif.setOpaque(false);
+        chkActif.setFont(Charte.TEXTE_NORMAL);
+        chkActif.setForeground(Charte.TEXTE);
+        gbc.gridx = 1;
+        gbc.gridy = 4;
+        gbc.weightx = 1;
+        champs.add(chkActif, gbc);
+
         gbc.gridx = 0;
         gbc.gridy = 3;
         gbc.weightx = 0;
@@ -94,7 +104,7 @@ public class ActeView extends JFrame {
         carteFormulaire.add(boutons, BorderLayout.SOUTH);
 
         String[] colonnes = {
-                "ID", "Libellé", "Description", "Prix (MAD)", "Durée"
+                "ID", "Libellé", "Description", "Prix (MAD)", "Durée", "Statut"
         };
 
         model = new DefaultTableModel(colonnes, 0) {
@@ -182,6 +192,7 @@ public class ActeView extends JFrame {
                 .description(txtDescription.getText().trim())
                 .prix(prix)
                 .dureeMinutes(duree)
+                .actif(chkActif.isSelected())
                 .build();
     }
 
@@ -263,7 +274,8 @@ public class ActeView extends JFrame {
                     acte.getLibelle(),
                     acte.getDescription(),
                     acte.getPrix(),
-                    acte.getDureeMinutes()
+                    acte.getDureeMinutes(),
+                    Boolean.FALSE.equals(acte.getActif()) ? "Inactif" : "Actif"
             });
         }
     }
@@ -294,6 +306,8 @@ public class ActeView extends JFrame {
         txtDuree.setText(
                 duree == null ? "" : duree.toString()
         );
+
+        chkActif.setSelected(!"Inactif".equals(model.getValueAt(ligne, 5)));
     }
 
     private void vider() {
@@ -302,6 +316,7 @@ public class ActeView extends JFrame {
         txtPrix.setText("");
         txtDuree.setText("");
         txtDescription.setText("");
+        chkActif.setSelected(true);
         table.clearSelection();
     }
 

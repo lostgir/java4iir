@@ -2,6 +2,7 @@
 package ma.dental_ops.service.implementation;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.common.enums.Droit;
+import ma.dental_ops.common.enums.StatutOrdonnance;
 
 import ma.dental_ops.domain.Ordonnance;
 import ma.dental_ops.domain.OrdonnanceMedicament;
@@ -28,12 +29,74 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
         this.medicamentRepository = medicamentRepository;
     }
 
+    public static final String MESSAGE_ORDONNANCE_EMISE =
+            "Ordonnance émise : elle ne peut plus être modifiée.";
+
     @Override
     public Ordonnance creerOrdonnance(
             Ordonnance ordonnance,
             List<OrdonnanceMedicament> medicaments) {
         Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
 
+        valider(ordonnance, medicaments);
+        ordonnance.setStatut(StatutOrdonnance.BROUILLON);
+
+        Ordonnance saved = ordonnanceRepository.save(ordonnance);
+        enregistrerLignes(saved.getId(), medicaments);
+
+        return saved;
+    }
+
+    @Override
+    public Ordonnance modifierOrdonnance(
+            Ordonnance ordonnance,
+            List<OrdonnanceMedicament> medicaments) {
+        Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
+
+        if (ordonnance == null || ordonnance.getId() == null) {
+            throw new IllegalArgumentException("ID obligatoire");
+        }
+
+        exigerBrouillon(ordonnance.getId());
+        valider(ordonnance, medicaments);
+        ordonnance.setStatut(StatutOrdonnance.BROUILLON);
+
+        Ordonnance modifiee = ordonnanceRepository.update(ordonnance);
+        ligneRepository.deleteByOrdonnanceId(ordonnance.getId());
+        enregistrerLignes(ordonnance.getId(), medicaments);
+
+        return modifiee;
+    }
+
+    @Override
+    public Ordonnance emettreOrdonnance(Long id) {
+        Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
+
+        Ordonnance ordonnance = exigerBrouillon(id);
+        ordonnance.setStatut(StatutOrdonnance.EMISE);
+
+        return ordonnanceRepository.update(ordonnance);
+    }
+
+    private Ordonnance exigerBrouillon(Long id) {
+        if (id == null) {
+            throw new IllegalArgumentException("ID obligatoire");
+        }
+
+        Ordonnance existante = ordonnanceRepository.findById(id);
+
+        if (existante == null) {
+            throw new IllegalArgumentException("Ordonnance introuvable");
+        }
+
+        if (existante.getStatut() == StatutOrdonnance.EMISE) {
+            throw new IllegalStateException(MESSAGE_ORDONNANCE_EMISE);
+        }
+
+        return existante;
+    }
+
+    private void valider(Ordonnance ordonnance, List<OrdonnanceMedicament> medicaments) {
         if (ordonnance == null || ordonnance.getConsultationId() == null) {
             throw new IllegalArgumentException("Consultation obligatoire");
         }
@@ -64,15 +127,13 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
                 throw new IllegalArgumentException("Médicament introuvable");
             }
         }
+    }
 
-        Ordonnance saved = ordonnanceRepository.save(ordonnance);
-
+    private void enregistrerLignes(Long ordonnanceId, List<OrdonnanceMedicament> medicaments) {
         for (OrdonnanceMedicament ligne : medicaments) {
-            ligne.setOrdonnanceId(saved.getId());
+            ligne.setOrdonnanceId(ordonnanceId);
             ligneRepository.save(ligne);
         }
-
-        return saved;
     }
 
     @Override
@@ -90,9 +151,7 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
     @Override
     public void supprimerOrdonnance(Long id) {
         Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
-        if (id == null) {
-            throw new IllegalArgumentException("ID obligatoire");
-        }
+        exigerBrouillon(id);
 
         ligneRepository.deleteByOrdonnanceId(id);
         ordonnanceRepository.deleteById(id);

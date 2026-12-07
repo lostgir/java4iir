@@ -1,6 +1,7 @@
 package ma.dental_ops.service;
 
 import junit.framework.TestCase;
+import ma.dental_ops.common.enums.StatutOrdonnance;
 import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Medicament;
@@ -110,6 +111,82 @@ public class OrdonnanceServiceTest extends TestCase {
         assertTrue(ordonnances.findAll().isEmpty());
     }
 
+    // ----- règle : ordonnance émise non modifiable -----
+
+    public void testNouvelleOrdonnanceEnBrouillon() {
+        Ordonnance creee = service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 1, "1 cp")));
+
+        assertEquals(StatutOrdonnance.BROUILLON, creee.getStatut());
+    }
+
+    public void testBrouillonModifiable() {
+        Ordonnance creee = service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 1, "1 cp")));
+        creee.setInstructions("Après les repas");
+
+        service.modifierOrdonnance(creee, List.of(ligne(AMOXICILLINE, 3, "2 cp le soir")));
+
+        assertEquals("Après les repas", ordonnances.findById(creee.getId()).getInstructions());
+        List<OrdonnanceMedicament> enregistrees = service.afficherMedicaments(creee.getId());
+        assertEquals(1, enregistrees.size());
+        assertEquals(Integer.valueOf(3), enregistrees.get(0).getQuantite());
+    }
+
+    public void testOrdonnanceEmiseNonModifiable() {
+        Ordonnance creee = service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 1, "1 cp")));
+        service.emettreOrdonnance(creee.getId());
+
+        Ordonnance modification = ordonnance(10L);
+        modification.setId(creee.getId());
+        modification.setInstructions("Changement");
+
+        assertEmise(() -> service.modifierOrdonnance(modification, List.of(ligne(AMOXICILLINE, 5, "3 cp"))));
+        assertEquals(StatutOrdonnance.EMISE, ordonnances.findById(creee.getId()).getStatut());
+        assertNull(ordonnances.findById(creee.getId()).getInstructions());
+        assertEquals(Integer.valueOf(1), service.afficherMedicaments(creee.getId()).get(0).getQuantite());
+    }
+
+    public void testOrdonnanceEmiseNonSupprimable() {
+        Ordonnance creee = service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 1, "1 cp")));
+        service.emettreOrdonnance(creee.getId());
+
+        assertEmise(() -> service.supprimerOrdonnance(creee.getId()));
+        assertNotNull(ordonnances.findById(creee.getId()));
+        assertEquals(1, service.afficherMedicaments(creee.getId()).size());
+    }
+
+    public void testOrdonnanceNeSEmetQuUneFois() {
+        Ordonnance creee = service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 1, "1 cp")));
+        service.emettreOrdonnance(creee.getId());
+
+        assertEmise(() -> service.emettreOrdonnance(creee.getId()));
+    }
+
+    public void testStatutEmisDuFormulaireIgnoreALaCreation() {
+        Ordonnance o = ordonnance(10L);
+        o.setStatut(StatutOrdonnance.EMISE);
+
+        assertEquals(StatutOrdonnance.BROUILLON,
+                service.creerOrdonnance(o, List.of(ligne(AMOXICILLINE, 1, "1 cp"))).getStatut());
+    }
+
+    public void testModificationOuEmissionOrdonnanceIntrouvable() {
+        Ordonnance inconnue = ordonnance(10L);
+        inconnue.setId(42L);
+
+        assertInvalide(() -> service.modifierOrdonnance(inconnue, List.of(ligne(AMOXICILLINE, 1, "1 cp"))),
+                "Ordonnance introuvable");
+        assertInvalide(() -> service.emettreOrdonnance(42L), "Ordonnance introuvable");
+    }
+
+    private static void assertEmise(Runnable action) {
+        try {
+            action.run();
+            fail("Une ordonnance émise doit être refusée.");
+        } catch (IllegalStateException attendu) {
+            assertEquals(OrdonnanceServiceImpl.MESSAGE_ORDONNANCE_EMISE, attendu.getMessage());
+        }
+    }
+
     // ----- outils -----
 
     private static Ordonnance ordonnance(Long consultationId) {
@@ -140,6 +217,12 @@ public class OrdonnanceServiceTest extends TestCase {
         @Override
         public List<Ordonnance> findAll() {
             return new ArrayList<>(donnees.values());
+        }
+
+        @Override
+        public Ordonnance update(Ordonnance o) {
+            donnees.put(o.getId(), o);
+            return o;
         }
 
         @Override

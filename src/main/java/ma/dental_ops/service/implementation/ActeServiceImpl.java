@@ -21,6 +21,9 @@ public class ActeServiceImpl implements ActeService {
     public Acte ajouterActe(Acte acte) {
         Session.getInstance().exiger(Droit.GERER_REFERENTIELS);
         validerActe(acte);
+        if (acte.getActif() == null) {
+            acte.setActif(Boolean.TRUE);
+        }
         return acteRepository.save(acte);
     }
 
@@ -55,6 +58,10 @@ public class ActeServiceImpl implements ActeService {
             throw new IllegalArgumentException("ID obligatoire");
         }
 
+        if (acte.getActif() == null) {
+            acte.setActif(Boolean.TRUE);
+        }
+
         return acteRepository.update(acte);
     }
 
@@ -67,6 +74,37 @@ public class ActeServiceImpl implements ActeService {
 
         acteRepository.deleteById(id);
     }
+
+    @Override
+    public List<Acte> afficherActesActifs() {
+        Session.getInstance().exigerConnexion();
+        return acteRepository.findAll().stream()
+                .filter(acte -> !Boolean.FALSE.equals(acte.getActif()))
+                .toList();
+    }
+
+    @Override
+    public Acte exigerActeActif(Long id) {
+        Session.getInstance().exigerConnexion();
+        if (id == null) {
+            throw new IllegalArgumentException("ID obligatoire");
+        }
+
+        Acte acte = acteRepository.findById(id);
+
+        if (acte == null) {
+            throw new IllegalArgumentException("Acte introuvable");
+        }
+
+        if (Boolean.FALSE.equals(acte.getActif())) {
+            throw new IllegalStateException(MESSAGE_ACTE_INACTIF);
+        }
+
+        return acte;
+    }
+
+    public static final String MESSAGE_ACTE_INACTIF =
+            "Acte inactif : il ne peut plus être utilisé.";
 
     private void validerActe(Acte acte) {
         if (acte == null) {

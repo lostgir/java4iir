@@ -21,6 +21,8 @@ public class CertificatMedicalView extends JFrame {
     private JTextField txtDate;
     private JTextField txtMotif;
     private JTextField txtDuree;
+    private JTextField txtDebutRepos;
+    private JTextField txtFinRepos;
     private JTextArea txtObservations;
 
     private DefaultTableModel model;
@@ -73,8 +75,15 @@ public class CertificatMedicalView extends JFrame {
         ajouterChamp(champs, gbc, 0, 1, "Motif", txtMotif);
         ajouterChamp(champs, gbc, 1, 1, "Durée de repos (jours)", txtDuree);
 
+        txtDebutRepos = Charte.champ(new JTextField(15));
+        txtFinRepos = Charte.champ(new JTextField(15));
+        txtDebutRepos.setToolTipText("AAAA-MM-JJ, facultatif");
+        txtFinRepos.setToolTipText("AAAA-MM-JJ, facultatif, pas avant le début");
+        ajouterChamp(champs, gbc, 0, 2, "Début du repos", txtDebutRepos);
+        ajouterChamp(champs, gbc, 1, 2, "Fin du repos", txtFinRepos);
+
         gbc.gridx = 0;
-        gbc.gridy = 2;
+        gbc.gridy = 3;
         gbc.weightx = 0;
         gbc.anchor = GridBagConstraints.NORTHWEST;
         champs.add(Charte.libelle("Observations"), gbc);
@@ -111,7 +120,7 @@ public class CertificatMedicalView extends JFrame {
 
         model = new DefaultTableModel(
                 new String[]{"ID", "Consultation", "Date", "Motif",
-                        "Durée repos", "Observations"}, 0) {
+                        "Durée repos", "Début repos", "Fin repos", "Observations"}, 0) {
 
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -186,6 +195,8 @@ public class CertificatMedicalView extends JFrame {
                     .motif(motif)
                     .dureeRepos(duree)
                     .observations(txtObservations.getText().trim())
+                    .dateDebut(lireDate(txtDebutRepos))
+                    .dateFin(lireDate(txtFinRepos))
                     .build();
 
             controller.creerCertificat(certificat);
@@ -215,6 +226,8 @@ public class CertificatMedicalView extends JFrame {
                         certificat.getDateCertificat(),
                         certificat.getMotif(),
                         certificat.getDureeRepos(),
+                        certificat.getDateDebut(),
+                        certificat.getDateFin(),
                         certificat.getObservations()
                 });
             }
@@ -267,6 +280,13 @@ public class CertificatMedicalView extends JFrame {
         txtDate.setText(LocalDate.now().toString());
         txtMotif.setText("");
         txtDuree.setText("");
+        txtDebutRepos.setText("");
+        txtFinRepos.setText("");
         txtObservations.setText("");
+    }
+
+    private static LocalDate lireDate(JTextField champ) {
+        String texte = champ.getText().trim();
+        return texte.isEmpty() ? null : LocalDate.parse(texte);
     }
 }

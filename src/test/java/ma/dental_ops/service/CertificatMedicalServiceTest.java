@@ -86,6 +86,45 @@ public class CertificatMedicalServiceTest extends TestCase {
         assertTrue(repository.findAll().isEmpty());
     }
 
+    // ----- règle : date de fin avant le début refusée -----
+
+    public void testFinAvantDebutRefusee() {
+        CertificatMedical c = certificat(10L, "Extraction dentaire", 3);
+        c.setDateDebut(LocalDate.of(2026, 12, 10));
+        c.setDateFin(LocalDate.of(2026, 12, 9));
+
+        assertInvalide(() -> service.creerCertificat(c), CertificatMedicalServiceImpl.MESSAGE_PERIODE_INVALIDE);
+        assertTrue(repository.findAll().isEmpty());
+    }
+
+    public void testFinApresOuEgaleAuDebutAcceptee() {
+        CertificatMedical periode = certificat(10L, "Extraction dentaire", 3);
+        periode.setDateDebut(LocalDate.of(2026, 12, 7));
+        periode.setDateFin(LocalDate.of(2026, 12, 9));
+        CertificatMedical unJour = certificat(10L, "Soin", 1);
+        unJour.setDateDebut(LocalDate.of(2026, 12, 7));
+        unJour.setDateFin(LocalDate.of(2026, 12, 7));
+
+        assertNotNull(service.creerCertificat(periode).getId());
+        assertNotNull(service.creerCertificat(unJour).getId());
+    }
+
+    public void testFinSansDebutRefusee() {
+        CertificatMedical c = certificat(10L, "Soin", 1);
+        c.setDateFin(LocalDate.of(2026, 12, 9));
+
+        assertInvalide(() -> service.creerCertificat(c), "Date de début obligatoire avec une date de fin");
+    }
+
+    public void testPeriodeFacultative() {
+        CertificatMedical sansPeriode = certificat(10L, "Soin", null);
+        CertificatMedical debutSeul = certificat(10L, "Soin", null);
+        debutSeul.setDateDebut(LocalDate.of(2026, 12, 7));
+
+        assertNotNull(service.creerCertificat(sansPeriode).getId());
+        assertNotNull(service.creerCertificat(debutSeul).getId());
+    }
+
     // ----- outils -----
 
     private static CertificatMedical certificat(Long consultationId, String motif, Integer dureeRepos) {

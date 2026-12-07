@@ -1,6 +1,7 @@
 
 package ma.dental_ops.ui.view;
 
+import ma.dental_ops.common.enums.StatutOrdonnance;
 import ma.dental_ops.domain.*;
 import ma.dental_ops.ui.controller.OrdonnanceController;
 import ma.dental_ops.ui.view.charte.BoutonCharte;
@@ -153,7 +154,7 @@ public class OrdonnanceView extends JFrame {
         panel.add(titreCarte("Liste des ordonnances"), BorderLayout.NORTH);
 
         ordonnancesModel = new DefaultTableModel(
-                new String[]{"ID", "Consultation", "Date", "Instructions"}, 0
+                new String[]{"ID", "Consultation", "Date", "Instructions", "Statut"}, 0
         ) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -171,10 +172,14 @@ public class OrdonnanceView extends JFrame {
         BoutonCharte btnActualiser = Charte.boutonSecondaire("Actualiser", null);
         btnActualiser.addActionListener(e -> chargerOrdonnances());
 
+        BoutonCharte btnEmettre = Charte.boutonPrincipal("Émettre", null);
+        btnEmettre.addActionListener(e -> emettreOrdonnance(table));
+
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         actions.setOpaque(false);
         actions.add(btnActualiser);
         actions.add(btnSupprimer);
+        actions.add(btnEmettre);
 
         panel.add(Charte.defilement(table), BorderLayout.CENTER);
         panel.add(actions, BorderLayout.SOUTH);
@@ -314,13 +319,48 @@ public class OrdonnanceView extends JFrame {
                         ordonnance.getId(),
                         ordonnance.getConsultationId(),
                         ordonnance.getDateOrdonnance(),
-                        ordonnance.getInstructions()
+                        ordonnance.getInstructions(),
+                        ordonnance.getStatut() == StatutOrdonnance.EMISE ? "Émise" : "Brouillon"
                 });
             }
 
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this,
                     "Erreur de chargement : " + e.getMessage());
+        }
+    }
+
+    private void emettreOrdonnance(JTable table) {
+        int selectedRow = table.getSelectedRow();
+
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this,
+                    "Sélectionnez une ordonnance");
+            return;
+        }
+
+        int confirmation = JOptionPane.showConfirmDialog(
+                this,
+                "Une fois émise, l'ordonnance ne pourra plus être modifiée ni supprimée. Continuer ?",
+                "Émettre l'ordonnance",
+                JOptionPane.YES_NO_OPTION
+        );
+
+        if (confirmation == JOptionPane.YES_OPTION) {
+            try {
+                Long id = Long.parseLong(
+                        ordonnancesModel.getValueAt(selectedRow, 0).toString());
+
+                controller.emettreOrdonnance(id);
+                chargerOrdonnances();
+
+                JOptionPane.showMessageDialog(this,
+                        "Ordonnance émise");
+
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(this,
+                        "Erreur : " + e.getMessage());
+            }
         }
     }
 
