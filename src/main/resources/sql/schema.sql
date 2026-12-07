@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- =====================================================
 -- DENTALSOFT - SCHEMA.SQL
 -- T04 : Création des 20 tables

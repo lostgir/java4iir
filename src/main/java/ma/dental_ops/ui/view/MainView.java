@@ -2,6 +2,8 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.ui.controller.ActeController;
+import ma.dental_ops.ui.controller.AntecedentController;
+import ma.dental_ops.ui.controller.RapportController;
 import ma.dental_ops.ui.controller.OrdonnanceController;
 import ma.dental_ops.ui.controller.CertificatMedicalController;
 import ma.dental_ops.common.enums.Droit;
@@ -34,6 +36,8 @@ public class MainView extends JFrame {
     private Utilisateur utilisateurConnecte;
     private final Runnable onLogout;
     private final ApplicationContext context;
+    /** Écrans accessibles au rôle connecté (libellé -> ouverture), dans l'ordre du menu. */
+    private final java.util.Map<String, Runnable> menu = new java.util.LinkedHashMap<>();
 
     public MainView() {
         this(null, null);
@@ -87,97 +91,80 @@ public class MainView extends JFrame {
         JPanel boutons = new JPanel(new GridLayout(0, 1, 10, 10));
         boutons.setBackground(Color.WHITE);
 
+        // Les entrées du menu servent aussi à la barre latérale du tableau de bord.
+        menu.clear();
+        if (finances) {
+            entree("Facturation", () -> new FactureView(
+                    context.getBean(FacturationService.class)).setVisible(true));
+        }
+        if (consultations) {
+            entree("Consultations médicales", () -> new ConsultationView(
+                    context.getBean(ConsultationService.class)).setVisible(true));
+        }
+        if (charges) {
+            entree("Gestion des charges", this::ouvrirCharges);
+        }
+        if (charges && finances) {
+            entree("Rapports financiers", () -> new RapportView(
+                    context.getBean(RapportController.class)).setVisible(true));
+        }
+        if (fileAttente) {
+            entree("File d'attente du jour", this::ouvrirFileAttente);
+        }
+        if (patients) {
+            entree("Gestion des patients", () -> new PatientListView(
+                    new PatientController(context.getBean(PatientService.class), context.getBean(UtilisateurService.class)),
+                    new CaisseController(context.getBean(CaisseService.class)))
+                    .setVisible(true));
+        }
+        if (rendezVous) {
+            entree("Rendez-vous", () -> new RendezVousView(new RendezVousController(
+                    context.getBean(RendezVousService.class), context.getBean(PatientService.class)))
+                    .setVisible(true));
+            entree("Agenda et indisponibilités",
+                    () -> new AgendaView(context.getBean(AgendaController.class)).setVisible(true));
+        }
+        if (caisse) {
+            entree("Caisse", () -> new CaisseView(new CaisseController(
+                    context.getBean(CaisseService.class), context.getBean(PatientService.class)),
+                    () -> new FactureView(context.getBean(FacturationService.class)).setVisible(true))
+                    .setVisible(true));
+        }
+        if (profil) {
+            entree("Mon profil", () -> new MonProfilView(this, this.utilisateurConnecte,
+                    context.getBean(UtilisateurController.class), p -> this.utilisateurConnecte = p).setVisible(true));
+        }
+        if (session.peut(Droit.GERER_REFERENTIELS)) {
+            entree("Référentiel des actes",
+                    () -> new ActeView(context.getBean(ActeController.class)).setVisible(true));
+        }
+        if (session.peut(Droit.GERER_DOSSIER_MEDICAL)) {
+            entree("Antécédents médicaux",
+                    () -> new AntecedentView(context.getBean(AntecedentController.class)).setVisible(true));
+        }
+        if (session.peut(Droit.GERER_DOCUMENTS_MEDICAUX)) {
+            entree("Ordonnances",
+                    () -> new OrdonnanceView(context.getBean(OrdonnanceController.class)).setVisible(true));
+            entree("Certificats médicaux",
+                    () -> new CertificatMedicalView(context.getBean(CertificatMedicalController.class)).setVisible(true));
+        }
+        if (session.peut(Droit.GERER_UTILISATEURS)) {
+            entree("Comptes et paramètres du cabinet",
+                    () -> new ComptesView(context.getBean(GestionComptesController.class)).setVisible(true));
+        }
+
         if (dashboard) {
             JButton btnDashboard = new JButton("Tableau de bord d'activité");
             styliserBouton(btnDashboard);
             btnDashboard.addActionListener(e -> ouvrirDashboard());
             boutons.add(btnDashboard);
         }
-        if (finances) {
-            JButton bouton = new JButton("Facturation");
+        menu.forEach((libelle, action) -> {
+            JButton bouton = new JButton(libelle);
             styliserBouton(bouton);
-            bouton.addActionListener(e -> new FactureView(
-                    context.getBean(FacturationService.class)).setVisible(true));
+            bouton.addActionListener(e -> action.run());
             boutons.add(bouton);
-        }
-        if (consultations) {
-            JButton bouton = new JButton("Consultations médicales");
-            styliserBouton(bouton);
-            bouton.addActionListener(e -> new ConsultationView(
-                    context.getBean(ConsultationService.class)).setVisible(true));
-            boutons.add(bouton);
-        }
-        if (charges) {
-            JButton btnCharges = new JButton("Gestion des charges");
-            styliserBouton(btnCharges);
-            btnCharges.addActionListener(e -> ouvrirCharges());
-            boutons.add(btnCharges);
-        }
-        if (fileAttente) {
-            JButton btnFileAttente = new JButton("File d'attente du jour");
-            styliserBouton(btnFileAttente);
-            btnFileAttente.addActionListener(e -> ouvrirFileAttente());
-            boutons.add(btnFileAttente);
-        }
-        if (patients) {
-            JButton btnPatients = new JButton("Gestion des patients");
-            styliserBouton(btnPatients);
-            btnPatients.addActionListener(e -> new PatientListView(
-                    new PatientController(context.getBean(PatientService.class), context.getBean(UtilisateurService.class)),
-                    new CaisseController(context.getBean(CaisseService.class)))
-                    .setVisible(true));
-            boutons.add(btnPatients);
-        }
-        if (rendezVous) {
-            JButton btnRendezVous = new JButton("Rendez-vous");
-            styliserBouton(btnRendezVous);
-            btnRendezVous.addActionListener(e -> new RendezVousView(new RendezVousController(
-                    context.getBean(RendezVousService.class), context.getBean(PatientService.class)))
-                    .setVisible(true));
-            boutons.add(btnRendezVous);
-            JButton btnAgenda = new JButton("Agenda et indisponibilités");
-            styliserBouton(btnAgenda);
-            btnAgenda.addActionListener(e -> new AgendaView(context.getBean(AgendaController.class)).setVisible(true));
-            boutons.add(btnAgenda);
-        }
-        if (caisse) {
-            JButton btnCaisse = new JButton("Caisse");
-            styliserBouton(btnCaisse);
-            btnCaisse.addActionListener(e -> new CaisseView(new CaisseController(
-                    context.getBean(CaisseService.class), context.getBean(PatientService.class)),
-                    () -> new FactureView(context.getBean(FacturationService.class)).setVisible(true))
-                    .setVisible(true));
-            boutons.add(btnCaisse);
-        }
-        if (profil) {
-            JButton btnProfil = new JButton("Mon profil");
-            styliserBouton(btnProfil);
-            btnProfil.addActionListener(e -> new MonProfilView(this, this.utilisateurConnecte,
-                    context.getBean(UtilisateurController.class), p -> this.utilisateurConnecte = p).setVisible(true));
-            boutons.add(btnProfil);
-        }
-        if (session.peut(Droit.GERER_REFERENTIELS)) {
-            JButton bouton = new JButton("Référentiel des actes");
-            styliserBouton(bouton);
-            bouton.addActionListener(e -> new ActeView(context.getBean(ActeController.class)).setVisible(true));
-            boutons.add(bouton);
-        }
-        if (session.peut(Droit.GERER_DOCUMENTS_MEDICAUX)) {
-            JButton ordonnances = new JButton("Ordonnances");
-            styliserBouton(ordonnances);
-            ordonnances.addActionListener(e -> new OrdonnanceView(context.getBean(OrdonnanceController.class)).setVisible(true));
-            boutons.add(ordonnances);
-            JButton certificats = new JButton("Certificats médicaux");
-            styliserBouton(certificats);
-            certificats.addActionListener(e -> new CertificatMedicalView(context.getBean(CertificatMedicalController.class)).setVisible(true));
-            boutons.add(certificats);
-        }
-        if (session.peut(Droit.GERER_UTILISATEURS)) {
-            JButton comptes = new JButton("Comptes et paramètres du cabinet");
-            styliserBouton(comptes);
-            comptes.addActionListener(e -> new ComptesView(context.getBean(GestionComptesController.class)).setVisible(true));
-            boutons.add(comptes);
-        }
+        });
         if (onLogout != null) {
             JButton btnLogout = new JButton("Se déconnecter");
             styliserBouton(btnLogout);
@@ -191,6 +178,10 @@ public class MainView extends JFrame {
         principal.add(entete, BorderLayout.NORTH);
         principal.add(new JScrollPane(boutons), BorderLayout.CENTER);
         add(principal);
+    }
+
+    private void entree(String libelle, Runnable action) {
+        menu.put(libelle, action);
     }
 
     private void styliserBouton(JButton bouton) {
@@ -216,7 +207,7 @@ public class MainView extends JFrame {
 
     private void ouvrirDashboard() {
         DashboardController controller = context.getBean(DashboardController.class);
-        DashboardView view = new DashboardView(controller, this::creerFileAttente);
+        DashboardView view = new DashboardView(controller, this::creerFileAttente, menu);
         view.setVisible(true);
     }
 
