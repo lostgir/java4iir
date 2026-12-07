@@ -1,0 +1,191 @@
+package ma.dental_ops.service;
+
+import junit.framework.TestCase;
+import ma.dental_ops.common.enums.StatutUtilisateur;
+import ma.dental_ops.common.security.Session;
+import ma.dental_ops.domain.Medicament;
+import ma.dental_ops.domain.Ordonnance;
+import ma.dental_ops.domain.OrdonnanceMedicament;
+import ma.dental_ops.repository.api.MedicamentRepository;
+import ma.dental_ops.repository.api.OrdonnanceMedicamentRepository;
+import ma.dental_ops.repository.api.OrdonnanceRepository;
+import ma.dental_ops.service.implementation.OrdonnanceServiceImpl;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static ma.dental_ops.service.ActeServiceTest.assertInvalide;
+import static ma.dental_ops.service.ActeServiceTest.assertRefuse;
+import static ma.dental_ops.service.ActeServiceTest.connecter;
+
+/** US-10 / SCRUM-150 : règles de validation et droits du service des ordonnances. Aucun accès MySQL. */
+public class OrdonnanceServiceTest extends TestCase {
+
+    private static final long AMOXICILLINE = 1L;
+
+    private FakeOrdonnanceRepository ordonnances;
+    private FakeLigneRepository lignes;
+    private OrdonnanceServiceImpl service;
+
+    @Override
+    protected void setUp() {
+        ordonnances = new FakeOrdonnanceRepository();
+        lignes = new FakeLigneRepository();
+        service = new OrdonnanceServiceImpl(ordonnances, lignes, new FakeMedicamentRepository());
+        connecter(StatutUtilisateur.MEDECIN);
+    }
+
+    @Override
+    protected void tearDown() {
+        Session.getInstance().deconnecter();
+    }
+
+    public void testCreationEnregistreOrdonnanceEtLignes() {
+        Ordonnance creee = service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 2, "1 cp matin et soir")));
+
+        assertNotNull(creee.getId());
+        List<OrdonnanceMedicament> enregistrees = service.afficherMedicaments(creee.getId());
+        assertEquals(1, enregistrees.size());
+        assertEquals(creee.getId(), enregistrees.get(0).getOrdonnanceId());
+    }
+
+    public void testConsultationObligatoire() {
+        assertInvalide(() -> service.creerOrdonnance(ordonnance(null), List.of(ligne(AMOXICILLINE, 1, "1 cp"))),
+                "Consultation obligatoire");
+        assertInvalide(() -> service.creerOrdonnance(null, List.of(ligne(AMOXICILLINE, 1, "1 cp"))),
+                "Consultation obligatoire");
+    }
+
+    public void testDateObligatoire() {
+        Ordonnance sansDate = ordonnance(10L);
+        sansDate.setDateOrdonnance(null);
+
+        assertInvalide(() -> service.creerOrdonnance(sansDate, List.of(ligne(AMOXICILLINE, 1, "1 cp"))),
+                "Date obligatoire");
+    }
+
+    public void testAuMoinsUnMedicament() {
+        assertInvalide(() -> service.creerOrdonnance(ordonnance(10L), List.of()), "Ajoutez au moins un médicament");
+        assertInvalide(() -> service.creerOrdonnance(ordonnance(10L), null), "Ajoutez au moins un médicament");
+        assertTrue(ordonnances.findAll().isEmpty());
+    }
+
+    public void testLigneInvalideRefusee() {
+        String message = "Informations du médicament invalides";
+        assertInvalide(() -> service.creerOrdonnance(ordonnance(10L), List.of(ligne(null, 1, "1 cp"))), message);
+        assertInvalide(() -> service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 0, "1 cp"))), message);
+        assertInvalide(() -> service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 1, " "))), message);
+    }
+
+    public void testMedicamentInconnuRefuseSansRienEnregistrer() {
+        assertInvalide(() -> service.creerOrdonnance(ordonnance(10L),
+                        List.of(ligne(AMOXICILLINE, 1, "1 cp"), ligne(999L, 1, "1 cp"))),
+                "Médicament introuvable");
+        assertTrue(ordonnances.findAll().isEmpty());
+        assertTrue(lignes.toutes.isEmpty());
+    }
+
+    public void testSuppressionRetireAussiLesLignes() {
+        Ordonnance creee = service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 1, "1 cp")));
+
+        service.supprimerOrdonnance(creee.getId());
+
+        assertTrue(ordonnances.findAll().isEmpty());
+        assertTrue(service.afficherMedicaments(creee.getId()).isEmpty());
+    }
+
+    public void testSuppressionSansIdRefusee() {
+        assertInvalide(() -> service.supprimerOrdonnance(null), "ID obligatoire");
+    }
+
+    public void testSecretaireNeGerePasLesOrdonnances() {
+        connecter(StatutUtilisateur.SECRETAIRE);
+
+        assertRefuse(() -> service.creerOrdonnance(ordonnance(10L), List.of(ligne(AMOXICILLINE, 1, "1 cp"))));
+        assertRefuse(() -> service.afficherOrdonnances());
+        assertRefuse(() -> service.supprimerOrdonnance(1L));
+        assertTrue(ordonnances.findAll().isEmpty());
+    }
+
+    // ----- outils -----
+
+    private static Ordonnance ordonnance(Long consultationId) {
+        return Ordonnance.builder().consultationId(consultationId).dateOrdonnance(LocalDate.of(2026, 12, 7)).build();
+    }
+
+    private static OrdonnanceMedicament ligne(Long medicamentId, Integer quantite, String posologie) {
+        return OrdonnanceMedicament.builder().medicamentId(medicamentId).quantite(quantite)
+                .posologie(posologie).duree("7 jours").build();
+    }
+
+    private static class FakeOrdonnanceRepository implements OrdonnanceRepository {
+        private final Map<Long, Ordonnance> donnees = new LinkedHashMap<>();
+        private long prochainId = 1;
+
+        @Override
+        public Ordonnance save(Ordonnance o) {
+            o.setId(prochainId++);
+            donnees.put(o.getId(), o);
+            return o;
+        }
+
+        @Override
+        public Ordonnance findById(Long id) {
+            return donnees.get(id);
+        }
+
+        @Override
+        public List<Ordonnance> findAll() {
+            return new ArrayList<>(donnees.values());
+        }
+
+        @Override
+        public void deleteById(Long id) {
+            donnees.remove(id);
+        }
+    }
+
+    private static class FakeLigneRepository implements OrdonnanceMedicamentRepository {
+        private final List<OrdonnanceMedicament> toutes = new ArrayList<>();
+
+        @Override
+        public OrdonnanceMedicament save(OrdonnanceMedicament ligne) {
+            toutes.add(ligne);
+            return ligne;
+        }
+
+        @Override
+        public List<OrdonnanceMedicament> findByOrdonnanceId(Long ordonnanceId) {
+            return toutes.stream().filter(l -> ordonnanceId.equals(l.getOrdonnanceId())).toList();
+        }
+
+        @Override
+        public void deleteByOrdonnanceId(Long ordonnanceId) {
+            toutes.removeIf(l -> ordonnanceId.equals(l.getOrdonnanceId()));
+        }
+    }
+
+    private static class FakeMedicamentRepository implements MedicamentRepository {
+        @Override
+        public Medicament save(Medicament medicament) {
+            return medicament;
+        }
+
+        @Override
+        public Medicament findById(Long id) {
+            return id == AMOXICILLINE ? Medicament.builder().id(id).nom("Amoxicilline").build() : null;
+        }
+
+        @Override
+        public List<Medicament> findAll() {
+            return List.of(findById(AMOXICILLINE));
+        }
+
+        @Override
+        public void updateStock(Long id, Integer stock) {
+        }
+    }
+}
