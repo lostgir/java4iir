@@ -151,12 +151,21 @@ public class MainView extends JFrame {
                     () -> new ComptesView(context.getBean(GestionComptesController.class)).setVisible(true));
         }
 
-        JPanel sections = new JPanel(new GridLayout(0, 2, 16, 12));
+        // Deux colonnes indépendantes : chaque carte garde sa hauteur et tout le menu tient sans défilement.
+        Box gauche = Box.createVerticalBox();
+        ajouterSection(gauche, "Accueil et patients", accueil);
+        ajouterSection(gauche, "Finances", finances);
+        Box droite = Box.createVerticalBox();
+        ajouterSection(droite, "Médical", medical);
+        ajouterSection(droite, "Cabinet", cabinet);
+        JPanel sections = new JPanel(new GridLayout(1, 2, 16, 0));
         sections.setBackground(Charte.FOND);
-        ajouterSection(sections, "Accueil et patients", accueil);
-        ajouterSection(sections, "Médical", medical);
-        ajouterSection(sections, "Finances", finances);
-        ajouterSection(sections, "Cabinet", cabinet);
+        for (Box colonne : new Box[]{gauche, droite}) {
+            JPanel enHaut = new JPanel(new BorderLayout());
+            enHaut.setOpaque(false);
+            enHaut.add(colonne, BorderLayout.NORTH);
+            sections.add(enHaut);
+        }
         JPanel haut = new JPanel(new BorderLayout());
         haut.setBackground(Charte.FOND);
         haut.add(sections, BorderLayout.NORTH);
@@ -167,7 +176,7 @@ public class MainView extends JFrame {
     }
 
     private static JPanel listeMenus() {
-        JPanel liste = new JPanel(new GridLayout(0, 1, 0, 6));
+        JPanel liste = new JPanel(new GridLayout(0, 1, 0, 4));
         liste.setOpaque(false);
         return liste;
     }
@@ -186,21 +195,24 @@ public class MainView extends JFrame {
     }
 
     /** Ajoute une carte de menus ; rien si le rôle n'a accès à aucun menu de la section. */
-    private static void ajouterSection(JPanel sections, String titre, JPanel liste) {
+    private static void ajouterSection(Box colonne, String titre, JPanel liste) {
         if (liste.getComponentCount() == 0) {
             return;
         }
         JLabel t = new JLabel(titre);
         t.setFont(Charte.TITRE_CARTE);
         t.setForeground(Charte.PETROLE);
-        JPanel contenu = new JPanel(new BorderLayout(0, 12));
+        JPanel contenu = new JPanel(new BorderLayout(0, 10));
         contenu.setOpaque(false);
         contenu.add(t, BorderLayout.NORTH);
         contenu.add(liste, BorderLayout.CENTER);
-        JPanel carte = Charte.carte(18);
+        JPanel carte = Charte.carte(14);
         carte.setLayout(new BorderLayout());
         carte.add(contenu, BorderLayout.NORTH);
-        sections.add(carte);
+        if (colonne.getComponentCount() > 0) {
+            colonne.add(Box.createVerticalStrut(12));
+        }
+        colonne.add(carte);
     }
 
     private void ouvrirFacturation() {
