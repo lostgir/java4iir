@@ -3,6 +3,10 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.domain.Acte;
 import ma.dental_ops.ui.controller.ActeController;
+import ma.dental_ops.ui.view.charte.BoutonCharte;
+import ma.dental_ops.ui.view.charte.CartePanel;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -35,63 +39,60 @@ public class ActeView extends JFrame {
     }
 
     private void initComponents() {
+        Charte.fenetre(this);
+        setLayout(new BorderLayout());
 
-        JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBackground(new Color(245, 248, 250));
-        panel.setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
+        add(Charte.enTete(IconeCharte.Type.CRAYON, "Gestion des interventions",
+                "Actes de soins proposés par le cabinet"), BorderLayout.NORTH);
 
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(8, 8, 8, 8);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-
-        JLabel titre = new JLabel("Gestion des interventions");
-        titre.setFont(new Font("Arial", Font.BOLD, 22));
-        titre.setForeground(new Color(20, 60, 90));
-
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.gridwidth = 2;
-        panel.add(titre, gbc);
-
-        gbc.gridwidth = 1;
-
-        txtLibelle = new JTextField(20);
-        txtPrix = new JTextField(20);
-        txtDuree = new JTextField(20);
+        txtLibelle = Charte.champ(new JTextField(20));
+        txtPrix = Charte.champ(new JTextField(20));
+        txtDuree = Charte.champ(new JTextField(20));
         txtDescription = new JTextArea(3, 20);
         txtDescription.setLineWrap(true);
+        txtDescription.setWrapStyleWord(true);
+        txtDescription.setFont(Charte.TEXTE_NORMAL);
+        txtDescription.setForeground(Charte.TEXTE);
+        txtDescription.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
-        ajouterChamp(panel, gbc, "Libellé :", txtLibelle, 1);
-        ajouterChamp(panel, gbc, "Prix (MAD) :", txtPrix, 2);
-        ajouterChamp(panel, gbc, "Durée (minutes) :", txtDuree, 3);
+        JPanel champs = new JPanel(new GridBagLayout());
+        champs.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 6, 6, 6);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+
+        ajouterChamp(champs, gbc, "Libellé", txtLibelle, 0);
+        ajouterChamp(champs, gbc, "Prix (MAD)", txtPrix, 1);
+        ajouterChamp(champs, gbc, "Durée (minutes)", txtDuree, 2);
 
         gbc.gridx = 0;
-        gbc.gridy = 4;
-        panel.add(new JLabel("Description :"), gbc);
-
+        gbc.gridy = 3;
+        gbc.weightx = 0;
+        gbc.anchor = GridBagConstraints.NORTHWEST;
+        champs.add(Charte.libelle("Description"), gbc);
         gbc.gridx = 1;
-        panel.add(new JScrollPane(txtDescription), gbc);
+        gbc.weightx = 1;
+        JScrollPane zoneDescription = Charte.defilement(txtDescription);
+        zoneDescription.setBorder(Charte.bordureChamp());
+        champs.add(zoneDescription, gbc);
 
-        JButton btnAjouter = new JButton("Ajouter");
-        JButton btnModifier = new JButton("Modifier");
-        JButton btnSupprimer = new JButton("Supprimer");
-        JButton btnVider = new JButton("Vider");
+        BoutonCharte btnAjouter = Charte.boutonPrincipal("Ajouter", IconeCharte.Type.PLUS);
+        BoutonCharte btnModifier = Charte.boutonSecondaire("Modifier", IconeCharte.Type.CRAYON);
+        BoutonCharte btnSupprimer = Charte.boutonDanger("Supprimer", IconeCharte.Type.CORBEILLE);
+        BoutonCharte btnVider = Charte.boutonSecondaire("Vider", null);
 
-        styliser(btnAjouter, new Color(25, 135, 84));
-        styliser(btnModifier, new Color(13, 110, 253));
-        styliser(btnSupprimer, new Color(220, 53, 69));
-        styliser(btnVider, new Color(20, 60, 90));
-
-        JPanel boutons = new JPanel(new FlowLayout());
-        boutons.add(btnAjouter);
-        boutons.add(btnModifier);
-        boutons.add(btnSupprimer);
+        JPanel boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        boutons.setOpaque(false);
         boutons.add(btnVider);
+        boutons.add(btnSupprimer);
+        boutons.add(btnModifier);
+        boutons.add(btnAjouter);
 
-        gbc.gridx = 0;
-        gbc.gridy = 5;
-        gbc.gridwidth = 2;
-        panel.add(boutons, gbc);
+        CartePanel carteFormulaire = Charte.carte(20);
+        carteFormulaire.setLayout(new BorderLayout(0, 12));
+        carteFormulaire.add(titreCarte("Intervention"), BorderLayout.NORTH);
+        carteFormulaire.add(champs, BorderLayout.CENTER);
+        carteFormulaire.add(boutons, BorderLayout.SOUTH);
 
         String[] colonnes = {
                 "ID", "Libellé", "Description", "Prix (MAD)", "Durée"
@@ -105,18 +106,20 @@ public class ActeView extends JFrame {
         };
 
         table = new JTable(model);
-        table.setRowHeight(25);
+        Charte.styliserTable(table, 40);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        gbc.gridx = 0;
-        gbc.gridy = 6;
-        gbc.weightx = 1;
-        gbc.weighty = 1;
-        gbc.fill = GridBagConstraints.BOTH;
+        CartePanel carteListe = Charte.carte(20);
+        carteListe.setLayout(new BorderLayout(0, 12));
+        carteListe.add(titreCarte("Liste des interventions"), BorderLayout.NORTH);
+        carteListe.add(Charte.defilement(table), BorderLayout.CENTER);
 
-        panel.add(new JScrollPane(table), gbc);
-
-        add(panel);
+        JPanel contenu = new JPanel(new BorderLayout(0, 16));
+        contenu.setOpaque(false);
+        contenu.setBorder(BorderFactory.createEmptyBorder(0, 28, 24, 28));
+        contenu.add(carteFormulaire, BorderLayout.NORTH);
+        contenu.add(carteListe, BorderLayout.CENTER);
+        add(contenu, BorderLayout.CENTER);
 
         btnAjouter.addActionListener(e -> ajouter());
         btnModifier.addActionListener(e -> modifier());
@@ -140,17 +143,20 @@ public class ActeView extends JFrame {
 
         gbc.gridx = 0;
         gbc.gridy = ligne;
-        panel.add(new JLabel(label), gbc);
+        gbc.weightx = 0;
+        gbc.anchor = GridBagConstraints.WEST;
+        panel.add(Charte.libelle(label), gbc);
 
         gbc.gridx = 1;
+        gbc.weightx = 1;
         panel.add(champ, gbc);
     }
 
-    private void styliser(JButton bouton, Color couleur) {
-        bouton.setBackground(couleur);
-        bouton.setForeground(Color.WHITE);
-        bouton.setFont(new Font("Arial", Font.BOLD, 13));
-        bouton.setFocusPainted(false);
+    private static JLabel titreCarte(String texte) {
+        JLabel titre = new JLabel(texte);
+        titre.setFont(Charte.TITRE_CARTE);
+        titre.setForeground(Charte.PETROLE);
+        return titre;
     }
 
     private Acte lireFormulaire() {
