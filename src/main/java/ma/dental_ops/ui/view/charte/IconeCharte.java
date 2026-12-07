@@ -10,7 +10,9 @@ import java.awt.geom.RoundRectangle2D;
 /** Petites icônes vectorielles au trait, dessinées à la taille voulue. */
 public class IconeCharte implements Icon {
 
-    public enum Type { CALENDRIER, UTILISATEURS, PLUS, CRAYON, CLE, ALIMENTATION, REGLAGES, RECHERCHE, CHEVRON_GAUCHE, CHEVRON_DROITE, CORBEILLE, BATIMENT, HORLOGE }
+    public enum Type { CALENDRIER, UTILISATEURS, PLUS, CRAYON, CLE, ALIMENTATION, REGLAGES, RECHERCHE, CHEVRON_GAUCHE, CHEVRON_DROITE, CORBEILLE, BATIMENT, HORLOGE,
+        MAISON, DENT, DOCUMENT, PRESSE_PAPIERS, LISTE, FACTURE, PORTEFEUILLE, GRAPHIQUE, TENDANCE, UTILISATEUR, LIVRE,
+        FLECHE_DROITE, FLECHE_HAUT, FLECHE_BAS, CHEVRON_BAS }
 
     private final Type type;
     private final int taille;
@@ -119,6 +121,136 @@ public class IconeCharte implements Icon {
                 g2.fillRect(14, 8, 2, 2);
                 g2.fillRect(8, 12, 2, 2);
                 g2.fillRect(14, 12, 2, 2);
+            }
+            case MAISON -> {
+                Path2D p = new Path2D.Double();
+                p.moveTo(3, 11);
+                p.lineTo(12, 3.5);
+                p.lineTo(21, 11);
+                g2.draw(p);
+                Path2D m = new Path2D.Double();
+                m.moveTo(5.5, 9.5);
+                m.lineTo(5.5, 20.5);
+                m.lineTo(18.5, 20.5);
+                m.lineTo(18.5, 9.5);
+                g2.draw(m);
+                g2.drawLine(10, 20, 10, 14);
+                g2.drawLine(10, 14, 14, 14);
+                g2.drawLine(14, 14, 14, 20);
+            }
+            case DENT -> {
+                Path2D p = new Path2D.Double();
+                p.moveTo(12, 6);
+                p.curveTo(9, 3, 3.5, 3.5, 4, 9);
+                p.curveTo(4.3, 12, 6, 13, 6.5, 16);
+                p.curveTo(7, 19, 7.5, 21, 9, 21);
+                p.curveTo(10.5, 21, 10.5, 15.5, 12, 15.5);
+                p.curveTo(13.5, 15.5, 13.5, 21, 15, 21);
+                p.curveTo(16.5, 21, 17, 19, 17.5, 16);
+                p.curveTo(18, 13, 19.7, 12, 20, 9);
+                p.curveTo(20.5, 3.5, 15, 3, 12, 6);
+                g2.draw(p);
+            }
+            case DOCUMENT -> {
+                Path2D p = new Path2D.Double();
+                p.moveTo(6, 3);
+                p.lineTo(14, 3);
+                p.lineTo(19, 8);
+                p.lineTo(19, 21);
+                p.lineTo(6, 21);
+                p.closePath();
+                g2.draw(p);
+                g2.drawLine(14, 3, 14, 8);
+                g2.drawLine(14, 8, 19, 8);
+                g2.drawLine(9, 13, 16, 13);
+                g2.drawLine(9, 17, 16, 17);
+            }
+            case PRESSE_PAPIERS -> {
+                g2.draw(new RoundRectangle2D.Double(5, 5, 14, 16, 3, 3));
+                g2.draw(new RoundRectangle2D.Double(9, 3, 6, 4, 2, 2));
+                g2.drawLine(9, 12, 15, 12);
+                g2.drawLine(9, 16, 13, 16);
+            }
+            case LISTE -> {
+                g2.drawLine(9, 6, 20, 6);
+                g2.drawLine(9, 12, 20, 12);
+                g2.drawLine(9, 18, 20, 18);
+                g2.fill(new Ellipse2D.Double(3.5, 4.5, 3, 3));
+                g2.fill(new Ellipse2D.Double(3.5, 10.5, 3, 3));
+                g2.fill(new Ellipse2D.Double(3.5, 16.5, 3, 3));
+            }
+            case FACTURE -> {
+                Path2D p = new Path2D.Double();
+                p.moveTo(5, 3);
+                p.lineTo(19, 3);
+                p.lineTo(19, 21);
+                p.lineTo(16.5, 19.5);
+                p.lineTo(14, 21);
+                p.lineTo(12, 19.5);
+                p.lineTo(10, 21);
+                p.lineTo(7.5, 19.5);
+                p.lineTo(5, 21);
+                p.closePath();
+                g2.draw(p);
+                g2.drawLine(9, 8, 15, 8);
+                g2.drawLine(9, 12, 15, 12);
+                g2.drawLine(9, 16, 12, 16);
+            }
+            case PORTEFEUILLE -> {
+                g2.draw(new RoundRectangle2D.Double(3, 6, 18, 14, 4, 4));
+                g2.drawLine(6, 6, 16, 3);
+                g2.draw(new RoundRectangle2D.Double(14, 11, 7, 5, 2, 2));
+            }
+            case GRAPHIQUE -> {
+                g2.drawLine(6, 20, 6, 12);
+                g2.drawLine(12, 20, 12, 5);
+                g2.drawLine(18, 20, 18, 9);
+            }
+            case TENDANCE -> {
+                g2.drawLine(3, 21, 21, 21);
+                Path2D p = new Path2D.Double();
+                p.moveTo(4, 16);
+                p.lineTo(9, 11);
+                p.lineTo(13, 14);
+                p.lineTo(20, 6);
+                g2.draw(p);
+                g2.drawLine(15, 6, 20, 6);
+                g2.drawLine(20, 6, 20, 11);
+            }
+            case UTILISATEUR -> {
+                g2.draw(new Ellipse2D.Double(8, 3.5, 8, 8));
+                g2.draw(new Arc2D.Double(4, 14, 16, 14, 0, 180, Arc2D.OPEN));
+            }
+            case LIVRE -> {
+                Path2D p = new Path2D.Double();
+                p.moveTo(12, 6);
+                p.curveTo(9, 4, 6, 4, 3, 5);
+                p.lineTo(3, 19);
+                p.curveTo(6, 18, 9, 18, 12, 20);
+                p.curveTo(15, 18, 18, 18, 21, 19);
+                p.lineTo(21, 5);
+                p.curveTo(18, 4, 15, 4, 12, 6);
+                g2.draw(p);
+                g2.drawLine(12, 6, 12, 20);
+            }
+            case FLECHE_DROITE -> {
+                g2.drawLine(4, 12, 20, 12);
+                g2.drawLine(14, 6, 20, 12);
+                g2.drawLine(20, 12, 14, 18);
+            }
+            case FLECHE_HAUT -> {
+                g2.drawLine(12, 20, 12, 4);
+                g2.drawLine(6, 10, 12, 4);
+                g2.drawLine(12, 4, 18, 10);
+            }
+            case FLECHE_BAS -> {
+                g2.drawLine(12, 4, 12, 20);
+                g2.drawLine(6, 14, 12, 20);
+                g2.drawLine(12, 20, 18, 14);
+            }
+            case CHEVRON_BAS -> {
+                g2.drawLine(6, 9, 12, 15);
+                g2.drawLine(12, 15, 18, 9);
             }
             case HORLOGE -> {
                 g2.draw(new Ellipse2D.Double(3, 3, 18, 18));
