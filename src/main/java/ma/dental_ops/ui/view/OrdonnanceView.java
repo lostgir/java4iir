@@ -1,8 +1,13 @@
 
 package ma.dental_ops.ui.view;
 
+import ma.dental_ops.common.enums.StatutOrdonnance;
 import ma.dental_ops.domain.*;
 import ma.dental_ops.ui.controller.OrdonnanceController;
+import ma.dental_ops.ui.view.charte.BoutonCharte;
+import ma.dental_ops.ui.view.charte.CartePanel;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -34,8 +39,7 @@ public class OrdonnanceView extends JFrame {
 
         setTitle("Gestion des ordonnances");
         setMinimumSize(new Dimension(900, 650));
-        setExtendedState(JFrame.MAXIMIZED_BOTH);
-        setLocationRelativeTo(null);
+        Charte.tailleInitiale(this, 1100, 860);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         initComponents();
@@ -44,72 +48,64 @@ public class OrdonnanceView extends JFrame {
     }
 
     private void initComponents() {
-        setLayout(new BorderLayout(10, 10));
-        getContentPane().setBackground(new Color(245, 248, 250));
+        Charte.fenetre(this);
+        setLayout(new BorderLayout());
 
-        JLabel titre = new JLabel("Gestion des ordonnances");
-        titre.setFont(new Font("Arial", Font.BOLD, 24));
-        titre.setForeground(new Color(20, 60, 90));
-        titre.setBorder(BorderFactory.createEmptyBorder(15, 15, 10, 15));
-        add(titre, BorderLayout.NORTH);
+        add(Charte.enTete(IconeCharte.Type.CRAYON, "Gestion des ordonnances",
+                "Prescriptions rattachées aux consultations"), BorderLayout.NORTH);
 
-        JPanel contenu = new JPanel(new GridLayout(2, 1, 10, 10));
-        contenu.setBackground(new Color(245, 248, 250));
-        contenu.setBorder(BorderFactory.createEmptyBorder(0, 15, 15, 15));
+        JPanel contenu = new JPanel(new BorderLayout(0, 16));
+        contenu.setOpaque(false);
+        contenu.setBorder(BorderFactory.createEmptyBorder(0, 28, 24, 28));
 
-        contenu.add(creerFormulaire());
-        contenu.add(creerListeOrdonnances());
+        contenu.add(creerFormulaire(), BorderLayout.NORTH);
+        contenu.add(creerListeOrdonnances(), BorderLayout.CENTER);
 
         add(contenu, BorderLayout.CENTER);
     }
 
     private JPanel creerFormulaire() {
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createTitledBorder("Nouvelle ordonnance"));
+        CartePanel panel = Charte.carte(20);
+        panel.setLayout(new BorderLayout(0, 12));
+        panel.add(titreCarte("Nouvelle ordonnance"), BorderLayout.NORTH);
 
-        JPanel formulaire = new JPanel(new GridLayout(0, 4, 12, 12));
-        formulaire.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-        formulaire.setBackground(Color.WHITE);
+        JPanel formulaire = new JPanel(new GridBagLayout());
+        formulaire.setOpaque(false);
 
-        txtConsultation = new JTextField();
-        txtDate = new JTextField(LocalDate.now().toString());
+        txtConsultation = Charte.champ(new JTextField());
+        txtDate = Charte.champ(new JTextField(LocalDate.now().toString()));
         txtInstructions = new JTextArea(2, 20);
         txtInstructions.setLineWrap(true);
+        txtInstructions.setWrapStyleWord(true);
+        txtInstructions.setFont(Charte.TEXTE_NORMAL);
+        txtInstructions.setForeground(Charte.TEXTE);
+        txtInstructions.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
 
-        cmbMedicament = new JComboBox<>();
+        cmbMedicament = Charte.liste(new JComboBox<>());
 
-        txtPosologie = new JTextField();
-        txtDuree = new JTextField();
-        txtQuantite = new JTextField();
+        txtPosologie = Charte.champ(new JTextField());
+        txtDuree = Charte.champ(new JTextField());
+        txtQuantite = Charte.champ(new JTextField(6));
 
-        formulaire.add(new JLabel("ID Consultation :"));
-        formulaire.add(txtConsultation);
-        formulaire.add(new JLabel("Date :"));
-        formulaire.add(txtDate);
+        JScrollPane zoneInstructions = Charte.defilement(txtInstructions);
+        zoneInstructions.setBorder(Charte.bordureChamp());
 
-        formulaire.add(new JLabel("Instructions :"));
-        formulaire.add(new JScrollPane(txtInstructions));
-        formulaire.add(new JLabel("Médicament :"));
-        formulaire.add(cmbMedicament);
+        ajouterChamp(formulaire, 0, 0, "ID Consultation", txtConsultation);
+        ajouterChamp(formulaire, 1, 0, "Date", txtDate);
+        ajouterChamp(formulaire, 0, 1, "Instructions", zoneInstructions);
+        ajouterChamp(formulaire, 1, 1, "Médicament", cmbMedicament);
+        ajouterChamp(formulaire, 0, 2, "Posologie", txtPosologie);
+        ajouterChamp(formulaire, 1, 2, "Durée", txtDuree);
 
-        formulaire.add(new JLabel("Posologie :"));
-        formulaire.add(txtPosologie);
-        formulaire.add(new JLabel("Durée :"));
-        formulaire.add(txtDuree);
+        JPanel bas = new JPanel(new BorderLayout(0, 10));
+        bas.setOpaque(false);
 
-        JPanel bas = new JPanel(new BorderLayout(5, 5));
-        bas.setBackground(Color.WHITE);
-
-        JPanel quantitePanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        quantitePanel.setBackground(Color.WHITE);
-        quantitePanel.add(new JLabel("Quantité :"));
+        JPanel quantitePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        quantitePanel.setOpaque(false);
+        quantitePanel.add(Charte.libelle("Quantité"));
         quantitePanel.add(txtQuantite);
 
-        JButton btnAjouterLigne = new JButton("Ajouter médicament");
-        btnAjouterLigne.setBackground(new Color(25, 135, 84));
-        btnAjouterLigne.setForeground(Color.WHITE);
-
+        BoutonCharte btnAjouterLigne = Charte.boutonSecondaire("Ajouter médicament", IconeCharte.Type.PLUS);
         btnAjouterLigne.addActionListener(e -> ajouterLigne());
 
         quantitePanel.add(btnAjouterLigne);
@@ -125,36 +121,40 @@ public class OrdonnanceView extends JFrame {
         };
 
         JTable tableLignes = new JTable(lignesModel);
-        bas.add(new JScrollPane(tableLignes), BorderLayout.CENTER);
+        Charte.styliserTable(tableLignes, 36);
+        JScrollPane zoneLignes = Charte.defilement(tableLignes);
+        zoneLignes.setPreferredSize(new Dimension(0, 100));
+        bas.add(zoneLignes, BorderLayout.CENTER);
 
-        JButton btnEnregistrer = new JButton("Enregistrer ordonnance");
-        btnEnregistrer.setBackground(new Color(20, 60, 90));
-        btnEnregistrer.setForeground(Color.WHITE);
+        BoutonCharte btnEnregistrer = Charte.boutonPrincipal("Enregistrer ordonnance", null);
         btnEnregistrer.addActionListener(e -> enregistrerOrdonnance());
 
-        JButton btnVider = new JButton("Vider");
+        BoutonCharte btnVider = Charte.boutonSecondaire("Vider", null);
         btnVider.addActionListener(e -> viderFormulaire());
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        actions.setBackground(Color.WHITE);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actions.setOpaque(false);
         actions.add(btnVider);
         actions.add(btnEnregistrer);
 
         bas.add(actions, BorderLayout.SOUTH);
 
-        panel.add(formulaire, BorderLayout.NORTH);
-        panel.add(bas, BorderLayout.CENTER);
+        JPanel corps = new JPanel(new BorderLayout(0, 12));
+        corps.setOpaque(false);
+        corps.add(formulaire, BorderLayout.NORTH);
+        corps.add(bas, BorderLayout.CENTER);
+        panel.add(corps, BorderLayout.CENTER);
 
         return panel;
     }
 
     private JPanel creerListeOrdonnances() {
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createTitledBorder("Liste des ordonnances"));
+        CartePanel panel = Charte.carte(20);
+        panel.setLayout(new BorderLayout(0, 12));
+        panel.add(titreCarte("Liste des ordonnances"), BorderLayout.NORTH);
 
         ordonnancesModel = new DefaultTableModel(
-                new String[]{"ID", "Consultation", "Date", "Instructions"}, 0
+                new String[]{"ID", "Consultation", "Date", "Instructions", "Statut"}, 0
         ) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -163,26 +163,49 @@ public class OrdonnanceView extends JFrame {
         };
 
         JTable table = new JTable(ordonnancesModel);
+        Charte.styliserTable(table, 40);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        JButton btnSupprimer = new JButton("Supprimer ordonnance");
-        btnSupprimer.setBackground(new Color(220, 53, 69));
-        btnSupprimer.setForeground(Color.WHITE);
-
+        BoutonCharte btnSupprimer = Charte.boutonDanger("Supprimer ordonnance", IconeCharte.Type.CORBEILLE);
         btnSupprimer.addActionListener(e -> supprimerOrdonnance(table));
 
-        JButton btnActualiser = new JButton("Actualiser");
+        BoutonCharte btnActualiser = Charte.boutonSecondaire("Actualiser", null);
         btnActualiser.addActionListener(e -> chargerOrdonnances());
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        actions.setBackground(Color.WHITE);
+        BoutonCharte btnEmettre = Charte.boutonPrincipal("Émettre", null);
+        btnEmettre.addActionListener(e -> emettreOrdonnance(table));
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actions.setOpaque(false);
         actions.add(btnActualiser);
         actions.add(btnSupprimer);
+        actions.add(btnEmettre);
 
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        panel.add(Charte.defilement(table), BorderLayout.CENTER);
         panel.add(actions, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    private static void ajouterChamp(JPanel panel, int colonne, int ligne, String libelle, JComponent champ) {
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(5, 8, 5, 8);
+        gbc.gridy = ligne;
+        gbc.gridx = colonne * 2;
+        gbc.anchor = GridBagConstraints.WEST;
+        panel.add(Charte.libelle(libelle), gbc);
+
+        gbc.gridx = colonne * 2 + 1;
+        gbc.weightx = 1;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        panel.add(champ, gbc);
+    }
+
+    private static JLabel titreCarte(String texte) {
+        JLabel titre = new JLabel(texte);
+        titre.setFont(Charte.TITRE_CARTE);
+        titre.setForeground(Charte.PETROLE);
+        return titre;
     }
 
     private void chargerMedicaments() {
@@ -296,13 +319,48 @@ public class OrdonnanceView extends JFrame {
                         ordonnance.getId(),
                         ordonnance.getConsultationId(),
                         ordonnance.getDateOrdonnance(),
-                        ordonnance.getInstructions()
+                        ordonnance.getInstructions(),
+                        ordonnance.getStatut() == StatutOrdonnance.EMISE ? "Émise" : "Brouillon"
                 });
             }
 
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this,
                     "Erreur de chargement : " + e.getMessage());
+        }
+    }
+
+    private void emettreOrdonnance(JTable table) {
+        int selectedRow = table.getSelectedRow();
+
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this,
+                    "Sélectionnez une ordonnance");
+            return;
+        }
+
+        int confirmation = JOptionPane.showConfirmDialog(
+                this,
+                "Une fois émise, l'ordonnance ne pourra plus être modifiée ni supprimée. Continuer ?",
+                "Émettre l'ordonnance",
+                JOptionPane.YES_NO_OPTION
+        );
+
+        if (confirmation == JOptionPane.YES_OPTION) {
+            try {
+                Long id = Long.parseLong(
+                        ordonnancesModel.getValueAt(selectedRow, 0).toString());
+
+                controller.emettreOrdonnance(id);
+                chargerOrdonnances();
+
+                JOptionPane.showMessageDialog(this,
+                        "Ordonnance émise");
+
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(this,
+                        "Erreur : " + e.getMessage());
+            }
         }
     }
 

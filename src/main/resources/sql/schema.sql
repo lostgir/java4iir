@@ -158,6 +158,7 @@ CREATE TABLE IF NOT EXISTS acte (
     description TEXT,
     prix DECIMAL(10,2) NOT NULL,
     duree_minutes INT,
+    actif BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT chk_acte_prix CHECK (prix >= 0),
     CONSTRAINT chk_acte_duree CHECK (duree_minutes IS NULL OR duree_minutes > 0)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -206,6 +207,7 @@ CREATE TABLE IF NOT EXISTS ordonnance (
                                           consultation_id BIGINT NOT NULL,
                                           date_ordonnance DATE NOT NULL,
                                           instructions TEXT,
+                                          statut ENUM('BROUILLON', 'EMISE') NOT NULL DEFAULT 'BROUILLON',
                                           CONSTRAINT fk_ordonnance_consultation
                                           FOREIGN KEY (consultation_id)
     REFERENCES consultation(id_consultation)
@@ -394,9 +396,12 @@ CREATE TABLE IF NOT EXISTS certificat_medical (
     motif TEXT NOT NULL,
     duree_repos INT,
     observations TEXT,
+    date_debut DATE,
+    date_fin DATE,
     CONSTRAINT fk_certificat_consultation FOREIGN KEY (consultation_id)
         REFERENCES consultation(id_consultation),
-    CONSTRAINT chk_certificat_repos CHECK (duree_repos IS NULL OR duree_repos >= 0)
+    CONSTRAINT chk_certificat_repos CHECK (duree_repos IS NULL OR duree_repos >= 0),
+    CONSTRAINT chk_certificat_periode CHECK (date_debut IS NULL OR date_fin IS NULL OR date_fin >= date_debut)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS facture_sequence (
@@ -483,3 +488,45 @@ CREATE TABLE IF NOT EXISTS indisponibilite (
     CONSTRAINT chk_indisponibilite_periode CHECK (fin > debut),
     INDEX idx_indisponibilite_periode (debut, fin)
 );
+
+-- =====================================================
+-- Règles actes, ordonnances et certificats (SCRUM-150)
+-- =====================================================
+DELIMITER $$
+CREATE TRIGGER consultation_acte_actif BEFORE INSERT ON consultation_acte FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM acte WHERE id_acte = NEW.acte_id AND actif = FALSE) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Acte inactif : il ne peut plus etre utilise';
+    END IF;
+END$$
+CREATE TRIGGER ordonnance_emise_update BEFORE UPDATE ON ordonnance FOR EACH ROW
+BEGIN
+    IF OLD.statut = 'EMISE' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ordonnance emise : modification impossible';
+    END IF;
+END$$
+CREATE TRIGGER ordonnance_emise_delete BEFORE DELETE ON ordonnance FOR EACH ROW
+BEGIN
+    IF OLD.statut = 'EMISE' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ordonnance emise : suppression impossible';
+    END IF;
+END$$
+CREATE TRIGGER ordonnance_ligne_insert BEFORE INSERT ON ordonnance_medicament FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM ordonnance WHERE id_ordonnance = NEW.ordonnance_id AND statut = 'EMISE') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ordonnance emise : modification impossible';
+    END IF;
+END$$
+CREATE TRIGGER ordonnance_ligne_update BEFORE UPDATE ON ordonnance_medicament FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM ordonnance WHERE id_ordonnance IN (OLD.ordonnance_id, NEW.ordonnance_id) AND statut = 'EMISE') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ordonnance emise : modification impossible';
+    END IF;
+END$$
+CREATE TRIGGER ordonnance_ligne_delete BEFORE DELETE ON ordonnance_medicament FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM ordonnance WHERE id_ordonnance = OLD.ordonnance_id AND statut = 'EMISE') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ordonnance emise : modification impossible';
+    END IF;
+END$$
+DELIMITER ;

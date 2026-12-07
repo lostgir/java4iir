@@ -24,8 +24,8 @@ public class CertificatMedicalRepositoryImpl implements CertificatMedicalReposit
     @Override
     public CertificatMedical save(CertificatMedical certificat) {
         String sql = "INSERT INTO certificat_medical " +
-                "(consultation_id, date_certificat, motif, duree_repos, observations) " +
-                "VALUES (?, ?, ?, ?, ?)";
+                "(consultation_id, date_certificat, motif, duree_repos, observations, date_debut, date_fin) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection conn = connectionFactory.createConnection();
              PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -41,6 +41,8 @@ public class CertificatMedicalRepositoryImpl implements CertificatMedicalReposit
             }
 
             ps.setString(5, certificat.getObservations());
+            ps.setDate(6, certificat.getDateDebut() == null ? null : Date.valueOf(certificat.getDateDebut()));
+            ps.setDate(7, certificat.getDateFin() == null ? null : Date.valueOf(certificat.getDateFin()));
 
             ps.executeUpdate();
 
@@ -122,6 +124,8 @@ public class CertificatMedicalRepositoryImpl implements CertificatMedicalReposit
                 .motif(rs.getString("motif"))
                 .dureeRepos((Integer) rs.getObject("duree_repos"))
                 .observations(rs.getString("observations"))
+                .dateDebut(rs.getObject("date_debut", java.time.LocalDate.class))
+                .dateFin(rs.getObject("date_fin", java.time.LocalDate.class))
                 .build();
     }
 }

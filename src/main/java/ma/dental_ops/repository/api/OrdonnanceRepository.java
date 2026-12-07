@@ -12,5 +12,7 @@ public interface OrdonnanceRepository {
 
     List<Ordonnance> findAll();
 
+    Ordonnance update(Ordonnance ordonnance);
+
     void deleteById(Long id);
 }

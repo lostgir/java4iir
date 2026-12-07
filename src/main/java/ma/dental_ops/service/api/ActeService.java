@@ -15,4 +15,10 @@ public interface ActeService {
     Acte modifierActe(Acte acte);
 
     void supprimerActe(Long id);
+
+    /** Actes proposables pour une consultation ou une facture. */
+    List<Acte> afficherActesActifs();
+
+    /** Retourne l'acte s'il est actif ; un acte inactif est refusé. */
+    Acte exigerActeActif(Long id);
 }

@@ -17,6 +17,9 @@ public class CertificatMedicalServiceImpl implements CertificatMedicalService {
         this.repository = repository;
     }
 
+    public static final String MESSAGE_PERIODE_INVALIDE =
+            "La date de fin ne peut pas être avant la date de début.";
+
     @Override
     public CertificatMedical creerCertificat(CertificatMedical certificat) {
         Session.getInstance().exiger(Droit.GERER_DOCUMENTS_MEDICAUX);
@@ -39,6 +42,15 @@ public class CertificatMedicalServiceImpl implements CertificatMedicalService {
 
         if (certificat.getDureeRepos() != null && certificat.getDureeRepos() < 0) {
             throw new IllegalArgumentException("Durée de repos invalide");
+        }
+
+        if (certificat.getDateFin() != null && certificat.getDateDebut() == null) {
+            throw new IllegalArgumentException("Date de début obligatoire avec une date de fin");
+        }
+
+        if (certificat.getDateDebut() != null && certificat.getDateFin() != null
+                && certificat.getDateFin().isBefore(certificat.getDateDebut())) {
+            throw new IllegalArgumentException(MESSAGE_PERIODE_INVALIDE);
         }
 
         return repository.save(certificat);

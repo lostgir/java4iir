@@ -26,6 +26,10 @@ public class ActeController {
         service.modifierActe(acte);
     }
 
+    public List<Acte> afficherActesActifs() {
+        return service.afficherActesActifs();
+    }
+
     public void supprimerActe(Long id) {
         service.supprimerActe(id);
     }

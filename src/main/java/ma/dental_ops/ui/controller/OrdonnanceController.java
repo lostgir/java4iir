@@ -37,6 +37,10 @@ public class OrdonnanceController {
         service.creerOrdonnance(ordonnance, medicaments);
     }
 
+    public void emettreOrdonnance(Long id) {
+        service.emettreOrdonnance(id);
+    }
+
     public void supprimerOrdonnance(Long id) {
         service.supprimerOrdonnance(id);
     }
