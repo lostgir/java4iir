@@ -174,6 +174,48 @@ public class FactureRepositoryImpl implements FactureRepository {
         return paiements;
     }
 
+    @Override
+    public List<PaiementDTO> findPaiementsParFacture(Long factureId) {
+        String sql = """
+            SELECT p.id_paiement, p.facture_id, f.numero, p.montant, p.date_paiement, p.mode_paiement,
+                   pa.id_patient, pa.nom, pa.prenom
+            FROM paiement p
+            JOIN facture f ON f.id_facture = p.facture_id
+            JOIN patient pa ON pa.id_patient = f.patient_id
+            WHERE p.facture_id = ? AND p.statut = 'PAYE'
+            ORDER BY p.date_paiement, p.id_paiement
+            """;
+
+        List<PaiementDTO> paiements = new ArrayList<>();
+        try (Connection cn = connectionFactory.createConnection();
+             PreparedStatement ps = cn.prepareStatement(sql)) {
+
+            ps.setLong(1, factureId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    paiements.add(mapPaiement(rs));
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur lors du chargement de l'historique des paiements", e);
+        }
+        return paiements;
+    }
+
+    private static PaiementDTO mapPaiement(ResultSet rs) throws SQLException {
+        return PaiementDTO.builder()
+                .id(rs.getLong("id_paiement"))
+                .factureId(rs.getLong("facture_id"))
+                .numeroFacture(rs.getString("numero"))
+                .patientId(rs.getLong("id_patient"))
+                .patient(rs.getString("prenom") + " " + rs.getString("nom"))
+                .datePaiement(rs.getDate("date_paiement").toLocalDate())
+                .montant(rs.getBigDecimal("montant"))
+                .modePaiement(rs.getString("mode_paiement"))
+                .build();
+    }
+
     private static FactureDTO mapFacture(ResultSet rs) throws SQLException {
         return FactureDTO.builder()
                 .id(rs.getLong("id_facture"))

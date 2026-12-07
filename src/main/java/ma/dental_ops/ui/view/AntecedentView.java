@@ -1,217 +1,302 @@
 package ma.dental_ops.ui.view;
 
-import ma.dental_ops.controller.AntecedentController;
+import ma.dental_ops.domain.AntecedentMedical;
+import ma.dental_ops.dto.PatientSecretariatDTO;
+import ma.dental_ops.ui.controller.AntecedentController;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.sql.Connection;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 
+/** US-07 : saisie et consultation des antécédents médicaux d'un patient. */
 public class AntecedentView extends JFrame {
+
+    private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final String[] TYPES = {"Médical", "Chirurgical", "Familial", "Dentaire", "Allergie", "Autre"};
 
     private final AntecedentController controller;
 
-    private JComboBox<String> patientCombo;
-    private JTextField libelleField;
-    private JComboBox<String> categorieCombo;
-    private JComboBox<String> risqueCombo;
-    private JTextArea commentaireArea;
+    private final JComboBox<PatientItem> patientCombo = Charte.liste(new JComboBox<>());
+    private final JComboBox<String> typeCombo = Charte.liste(new JComboBox<>(TYPES));
+    private final JTextField descriptionField = Charte.champ(new JTextField(24));
+    private final JTextField dateDebutField = Charte.champ(new JTextField(10));
+    private final JTextArea observationsArea = new JTextArea(3, 24);
 
-    private JTable table;
-    private DefaultTableModel model;
+    private final DefaultTableModel model = new DefaultTableModel(
+            new String[]{"Type", "Description", "Depuis le", "Observations", "Enregistré le"}, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
+    private final JTable table = new JTable(model);
+    private final List<AntecedentMedical> lignes = new ArrayList<>();
 
-    public AntecedentView(Connection connection) {
-        controller = new AntecedentController(connection);
+    /** Antécédent en cours de modification (null : ajout). */
+    private AntecedentMedical enEdition;
+    private JButton btnEnregistrer;
+
+    public AntecedentView(AntecedentController controller) {
+        this.controller = controller;
 
         setTitle("DentalSoft - Antécédents médicaux");
-        setSize(950, 650);
+        setSize(1000, 680);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        Charte.fenetre(this);
 
         construireInterface();
         chargerPatients();
     }
 
     private void construireInterface() {
-        setLayout(new BorderLayout(12, 12));
+        setLayout(new BorderLayout());
+        add(Charte.enTete(IconeCharte.Type.UTILISATEURS, "Antécédents médicaux",
+                "Historique médical du patient, rattaché à son dossier"), BorderLayout.NORTH);
 
-        JPanel formulaire = new JPanel(new GridLayout(0, 2, 10, 10));
-        formulaire.setBorder(BorderFactory.createTitledBorder(
-                "Informations de l'antécédent"));
+        JPanel centre = new JPanel(new BorderLayout(0, 16));
+        centre.setOpaque(false);
+        centre.setBorder(BorderFactory.createEmptyBorder(0, 28, 24, 28));
+        centre.add(construireFormulaire(), BorderLayout.NORTH);
+        centre.add(construireTable(), BorderLayout.CENTER);
+        add(centre, BorderLayout.CENTER);
 
-        patientCombo = new JComboBox<>();
-        libelleField = new JTextField();
-
-        categorieCombo = new JComboBox<>(new String[]{
-                "Médical", "Chirurgical", "Familial", "Dentaire", "Autre"
+        patientCombo.addActionListener(e -> {
+            viderFormulaire();
+            chargerTable();
         });
+    }
 
-        risqueCombo = new JComboBox<>(new String[]{
-                "FAIBLE", "MOYEN", "ELEVE"
-        });
+    private JComponent construireFormulaire() {
+        JPanel carte = Charte.carte(20);
+        carte.setLayout(new BorderLayout(0, 12));
 
-        commentaireArea = new JTextArea(3, 20);
-        commentaireArea.setLineWrap(true);
+        JPanel champs = new JPanel(new GridBagLayout());
+        champs.setOpaque(false);
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(4, 6, 4, 6);
+        c.anchor = GridBagConstraints.WEST;
+        c.fill = GridBagConstraints.HORIZONTAL;
 
-        formulaire.add(new JLabel("Patient :"));
-        formulaire.add(patientCombo);
+        observationsArea.setLineWrap(true);
+        observationsArea.setWrapStyleWord(true);
+        observationsArea.setFont(Charte.TEXTE_NORMAL);
+        observationsArea.setBorder(Charte.bordureChamp());
+        dateDebutField.setToolTipText("Format JJ/MM/AAAA (facultatif)");
 
-        formulaire.add(new JLabel("Antécédent :"));
-        formulaire.add(libelleField);
+        ajouterChamp(champs, c, 0, 0, "Patient", patientCombo);
+        ajouterChamp(champs, c, 1, 0, "Type d'antécédent", typeCombo);
+        ajouterChamp(champs, c, 0, 1, "Description *", descriptionField);
+        ajouterChamp(champs, c, 1, 1, "Depuis le (JJ/MM/AAAA)", dateDebutField);
+        c.gridx = 0;
+        c.gridy = 4;
+        c.gridwidth = 2;
+        champs.add(Charte.libelle("Observations"), c);
+        c.gridy = 5;
+        champs.add(new JScrollPane(observationsArea), c);
 
-        formulaire.add(new JLabel("Catégorie :"));
-        formulaire.add(categorieCombo);
+        btnEnregistrer = Charte.boutonPrincipal("Ajouter", IconeCharte.Type.PLUS);
+        JButton btnModifier = Charte.boutonSecondaire("Modifier la sélection", IconeCharte.Type.CRAYON);
+        JButton btnSupprimer = Charte.boutonDanger("Supprimer", IconeCharte.Type.CORBEILLE);
+        JButton btnVider = Charte.boutonSecondaire("Annuler", null);
 
-        formulaire.add(new JLabel("Niveau de risque :"));
-        formulaire.add(risqueCombo);
+        btnEnregistrer.addActionListener(e -> enregistrer());
+        btnModifier.addActionListener(e -> editerSelection());
+        btnSupprimer.addActionListener(e -> supprimer());
+        btnVider.addActionListener(e -> viderFormulaire());
 
-        formulaire.add(new JLabel("Commentaire :"));
-        formulaire.add(new JScrollPane(commentaireArea));
+        JPanel boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        boutons.setOpaque(false);
+        boutons.add(btnVider);
+        boutons.add(btnSupprimer);
+        boutons.add(btnModifier);
+        boutons.add(btnEnregistrer);
 
-        add(formulaire, BorderLayout.NORTH);
+        carte.add(champs, BorderLayout.CENTER);
+        carte.add(boutons, BorderLayout.SOUTH);
+        return carte;
+    }
 
-        model = new DefaultTableModel(
-                new String[]{"ID", "Libellé", "Catégorie", "Risque", "Commentaire"},
-                0
-        ) {
+    private static void ajouterChamp(JPanel panneau, GridBagConstraints c, int colonne, int ligne,
+                                     String libelle, JComponent champ) {
+        c.gridwidth = 1;
+        c.weightx = 1;
+        c.gridx = colonne;
+        c.gridy = ligne * 2;
+        panneau.add(Charte.libelle(libelle), c);
+        c.gridy = ligne * 2 + 1;
+        panneau.add(champ, c);
+    }
+
+    private JComponent construireTable() {
+        Charte.styliserTable(table, 34);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    editerSelection();
+                }
             }
-        };
-
-        table = new JTable(model);
-        add(new JScrollPane(table), BorderLayout.CENTER);
-
-        JPanel boutons = new JPanel(new FlowLayout(FlowLayout.CENTER));
-
-        JButton ajouter = new JButton("Ajouter");
-        JButton supprimer = new JButton("Supprimer");
-        JButton actualiser = new JButton("Actualiser");
-        JButton vider = new JButton("Vider");
-
-        ajouter.addActionListener(e -> ajouter());
-        supprimer.addActionListener(e -> supprimer());
-        actualiser.addActionListener(e -> chargerTable());
-        vider.addActionListener(e -> viderFormulaire());
-
-        boutons.add(ajouter);
-        boutons.add(supprimer);
-        boutons.add(actualiser);
-        boutons.add(vider);
-
-        add(boutons, BorderLayout.SOUTH);
-
-        patientCombo.addActionListener(e -> chargerTable());
+        });
+        JPanel carte = Charte.carte(0);
+        carte.setLayout(new BorderLayout());
+        carte.add(Charte.defilement(table), BorderLayout.CENTER);
+        return carte;
     }
 
-    private Long patientSelectionne() {
-        Object selected = patientCombo.getSelectedItem();
-
-        if (selected == null) return null;
-
-        try {
-            return Long.parseLong(selected.toString().split(" - ")[0]);
-        } catch (Exception e) {
-            return null;
-        }
-    }
+    // ----- données -----
 
     private void chargerPatients() {
         try {
-            for (String patient : controller.getPatients()) {
-                patientCombo.addItem(patient);
+            for (PatientSecretariatDTO p : controller.getPatients()) {
+                patientCombo.addItem(new PatientItem(p.getId(), p.getNom() + " " + p.getPrenom()));
             }
             chargerTable();
-        } catch (Exception e) {
-            afficherErreur(e);
-        }
-    }
-
-    private void ajouter() {
-        try {
-            Long patientId = patientSelectionne();
-
-            if (patientId == null || libelleField.getText().trim().isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                        "Sélectionnez un patient et saisissez un antécédent.");
-                return;
-            }
-
-            controller.ajouter(
-                    patientId,
-                    libelleField.getText().trim(),
-                    categorieCombo.getSelectedItem().toString(),
-                    risqueCombo.getSelectedItem().toString(),
-                    commentaireArea.getText().trim()
-            );
-
-            JOptionPane.showMessageDialog(this,
-                    "Antécédent enregistré avec succès.");
-
-            viderFormulaire();
-            chargerTable();
-
-        } catch (Exception e) {
-            afficherErreur(e);
-        }
-    }
-
-    private void supprimer() {
-        int ligne = table.getSelectedRow();
-
-        if (ligne < 0) {
-            JOptionPane.showMessageDialog(this,
-                    "Sélectionnez un antécédent.");
-            return;
-        }
-
-        try {
-            Long patientId = patientSelectionne();
-            long antecedentId =
-                    Long.parseLong(model.getValueAt(ligne, 0).toString());
-
-            int confirmation = JOptionPane.showConfirmDialog(
-                    this,
-                    "Désactiver cet antécédent ?",
-                    "Confirmation",
-                    JOptionPane.YES_NO_OPTION
-            );
-
-            if (confirmation == JOptionPane.YES_OPTION) {
-                controller.supprimer(patientId, antecedentId);
-                chargerTable();
-            }
-
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             afficherErreur(e);
         }
     }
 
     private void chargerTable() {
         model.setRowCount(0);
-
+        lignes.clear();
         Long patientId = patientSelectionne();
-        if (patientId == null) return;
-
+        if (patientId == null) {
+            return;
+        }
         try {
-            for (Object[] ligne : controller.getAntecedents(patientId)) {
-                model.addRow(ligne);
+            for (AntecedentMedical a : controller.getAntecedents(patientId)) {
+                lignes.add(a);
+                model.addRow(new Object[]{
+                        a.getTypeAntecedent(),
+                        a.getDescription(),
+                        a.getDateDebut() == null ? "" : a.getDateDebut().format(FORMAT_DATE),
+                        a.getObservations() == null ? "" : a.getObservations(),
+                        a.getDateEnregistrement() == null ? "" : a.getDateEnregistrement().toLocalDate().format(FORMAT_DATE)
+                });
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             afficherErreur(e);
         }
     }
 
+    private void enregistrer() {
+        Long patientId = patientSelectionne();
+        if (patientId == null) {
+            JOptionPane.showMessageDialog(this, "Sélectionnez un patient.");
+            return;
+        }
+        LocalDate dateDebut;
+        try {
+            dateDebut = lireDate();
+        } catch (DateTimeParseException e) {
+            JOptionPane.showMessageDialog(this, "Date invalide. Utilisez le format JJ/MM/AAAA.",
+                    "Date", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        AntecedentMedical saisie = AntecedentMedical.builder()
+                .id(enEdition == null ? null : enEdition.getId())
+                .typeAntecedent((String) typeCombo.getSelectedItem())
+                .description(descriptionField.getText())
+                .dateDebut(dateDebut)
+                .observations(observationsArea.getText().isBlank() ? null : observationsArea.getText().trim())
+                .build();
+        try {
+            if (enEdition == null) {
+                controller.ajouter(patientId, saisie);
+                JOptionPane.showMessageDialog(this, "Antécédent ajouté.");
+            } else {
+                controller.modifier(saisie);
+                JOptionPane.showMessageDialog(this, "Antécédent modifié.");
+            }
+            viderFormulaire();
+            chargerTable();
+        } catch (RuntimeException e) {
+            afficherErreur(e);
+        }
+    }
+
+    private void editerSelection() {
+        AntecedentMedical a = selection();
+        if (a == null) {
+            return;
+        }
+        enEdition = a;
+        typeCombo.setSelectedItem(a.getTypeAntecedent());
+        descriptionField.setText(a.getDescription());
+        dateDebutField.setText(a.getDateDebut() == null ? "" : a.getDateDebut().format(FORMAT_DATE));
+        observationsArea.setText(a.getObservations() == null ? "" : a.getObservations());
+        btnEnregistrer.setText("Enregistrer");
+    }
+
+    private void supprimer() {
+        AntecedentMedical a = selection();
+        if (a == null) {
+            return;
+        }
+        int choix = JOptionPane.showConfirmDialog(this,
+                "Supprimer l'antécédent « " + a.getDescription() + " » ?",
+                "Confirmation", JOptionPane.YES_NO_OPTION);
+        if (choix != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            controller.supprimer(a.getId());
+            viderFormulaire();
+            chargerTable();
+        } catch (RuntimeException e) {
+            afficherErreur(e);
+        }
+    }
+
+    private AntecedentMedical selection() {
+        int ligne = table.getSelectedRow();
+        if (ligne < 0) {
+            JOptionPane.showMessageDialog(this, "Sélectionnez un antécédent dans la liste.");
+            return null;
+        }
+        return lignes.get(table.convertRowIndexToModel(ligne));
+    }
+
+    private LocalDate lireDate() {
+        String texte = dateDebutField.getText().trim();
+        return texte.isEmpty() ? null : LocalDate.parse(texte, FORMAT_DATE);
+    }
+
     private void viderFormulaire() {
-        libelleField.setText("");
-        commentaireArea.setText("");
-        categorieCombo.setSelectedIndex(0);
-        risqueCombo.setSelectedIndex(0);
+        enEdition = null;
+        typeCombo.setSelectedIndex(0);
+        descriptionField.setText("");
+        dateDebutField.setText("");
+        observationsArea.setText("");
+        if (btnEnregistrer != null) {
+            btnEnregistrer.setText("Ajouter");
+        }
+        table.clearSelection();
+    }
+
+    private Long patientSelectionne() {
+        PatientItem item = (PatientItem) patientCombo.getSelectedItem();
+        return item == null ? null : item.id();
     }
 
     private void afficherErreur(Exception e) {
-        JOptionPane.showMessageDialog(this,
-                e.getMessage(), "Erreur", JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(this, e.getMessage(), "Erreur", JOptionPane.ERROR_MESSAGE);
+    }
+
+    private record PatientItem(Long id, String libelle) {
+        @Override
+        public String toString() {
+            return libelle;
+        }
     }
 }

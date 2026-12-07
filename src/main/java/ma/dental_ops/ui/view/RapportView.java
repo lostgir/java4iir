@@ -1,204 +1,155 @@
-
 package ma.dental_ops.ui.view;
+
+import ma.dental_ops.dto.RapportFinancierDTO;
+import ma.dental_ops.dto.ResponseDTO;
+import ma.dental_ops.ui.controller.RapportController;
+import ma.dental_ops.ui.view.charte.CartePanel;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 
+import static ma.dental_ops.service.implementation.CaisseServiceImpl.formaterMAD;
+
+/** Rapport financier : recettes encaissées, charges et solde du cabinet sur une période. */
 public class RapportView extends JFrame {
 
-    private JTextField txtDateDebut;
-    private JTextField txtDateFin;
+    private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-    private JLabel lblRecettes;
-    private JLabel lblCharges;
-    private JLabel lblSolde;
+    private final RapportController controller;
 
-    private DefaultTableModel model;
+    private final JTextField txtDateDebut = Charte.champ(new JTextField(9));
+    private final JTextField txtDateFin = Charte.champ(new JTextField(9));
+    private final JLabel lblRecettes = new JLabel(formaterMAD(BigDecimal.ZERO));
+    private final JLabel lblCharges = new JLabel(formaterMAD(BigDecimal.ZERO));
+    private final JLabel lblSolde = new JLabel(formaterMAD(BigDecimal.ZERO));
+    private final JLabel message = new JLabel(" ");
+    private final DefaultTableModel model = new DefaultTableModel(
+            new String[]{"Type", "Description", "Date", "Montant"}, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
+    private final JTable table = new JTable(model);
 
-    public RapportView() {
+    public RapportView(RapportController controller) {
+        this.controller = controller;
+
         setTitle("DentalSoft - Rapports financiers");
         setSize(1000, 680);
+        setMinimumSize(new Dimension(860, 560));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
-        initialiserInterface();
-    }
+        JPanel zone = ElementsVue.zoneTravail(Charte.enTete(IconeCharte.Type.BATIMENT,
+                "Rapports financiers", "Recettes encaissées, charges et solde du cabinet"));
 
-    private void initialiserInterface() {
+        JPanel centre = new JPanel(new BorderLayout(0, 14));
+        centre.setOpaque(false);
 
-        Color bleu = new Color(15, 30, 55);
-        Color fond = new Color(245, 247, 250);
-
-        JPanel principal = new JPanel(new BorderLayout(20, 20));
-        principal.setBackground(fond);
-        principal.setBorder(BorderFactory.createEmptyBorder(25, 25, 25, 25));
-
-        // ENTETE
-        JLabel titre = new JLabel("Rapports financiers");
-        titre.setFont(new Font("Arial", Font.BOLD, 26));
-        titre.setForeground(bleu);
-
-        JLabel description = new JLabel(
-                "Suivi des recettes, des charges et du solde du cabinet"
-        );
-
-        JPanel entete = new JPanel(new GridLayout(2, 1, 5, 5));
-        entete.setBackground(fond);
-        entete.add(titre);
-        entete.add(description);
-
-        principal.add(entete, BorderLayout.NORTH);
-
-        // FILTRE PAR PERIODE
-        JPanel filtre = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        filtre.setBackground(Color.WHITE);
-        filtre.setBorder(BorderFactory.createTitledBorder(
-                "Filtrer par période"
-        ));
-
-        txtDateDebut = new JTextField(10);
-        txtDateFin = new JTextField(10);
-
-        JButton btnFiltrer = new JButton("Filtrer");
-        styliser(btnFiltrer, new Color(37, 99, 235));
-
-        filtre.add(new JLabel("Date début :"));
-        filtre.add(txtDateDebut);
-
-        filtre.add(new JLabel("Date fin :"));
-        filtre.add(txtDateFin);
-
-        filtre.add(btnFiltrer);
-
-        btnFiltrer.addActionListener(e -> filtrer());
-
-        // CARTES FINANCIERES
-        JPanel cartes = new JPanel(new GridLayout(1, 3, 15, 15));
-        cartes.setBackground(fond);
-
-        lblRecettes = new JLabel("0.00 MAD");
-        lblCharges = new JLabel("0.00 MAD");
-        lblSolde = new JLabel("0.00 MAD");
-
-        cartes.add(creerCarte(
-                "RECETTES",
-                lblRecettes,
-                new Color(20, 130, 90)
-        ));
-
-        cartes.add(creerCarte(
-                "CHARGES",
-                lblCharges,
-                new Color(220, 140, 30)
-        ));
-
-        cartes.add(creerCarte(
-                "SOLDE",
-                lblSolde,
-                new Color(37, 99, 235)
-        ));
-
-        // TABLEAU
-        String[] colonnes = {
-                "Type", "Description", "Date", "Montant (MAD)"
-        };
-
-        model = new DefaultTableModel(colonnes, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
-
-        JTable table = new JTable(model);
-        table.setRowHeight(30);
-        table.getTableHeader().setBackground(bleu);
-        table.getTableHeader().setForeground(Color.WHITE);
-
-        JScrollPane scroll = new JScrollPane(table);
-
-        JPanel centre = new JPanel(new BorderLayout(15, 15));
-        centre.setBackground(fond);
-
-        JPanel haut = new JPanel(new BorderLayout(10, 10));
-        haut.setBackground(fond);
-        haut.add(filtre, BorderLayout.NORTH);
+        JPanel haut = new JPanel(new BorderLayout(0, 12));
+        haut.setOpaque(false);
+        haut.add(barreFiltre(), BorderLayout.NORTH);
+        JPanel cartes = new JPanel(new GridLayout(1, 3, 12, 0));
+        cartes.setOpaque(false);
+        cartes.add(ElementsVue.indicateur("Recettes encaissées", lblRecettes, Charte.VERT));
+        cartes.add(ElementsVue.indicateur("Charges", lblCharges, Charte.ORANGE));
+        cartes.add(ElementsVue.indicateur("Solde", lblSolde, Charte.PETROLE));
         haut.add(cartes, BorderLayout.CENTER);
 
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        JComponent liste = ElementsVue.tableau(table);
+        ElementsVue.alignerADroite(table, 3);
+        ElementsVue.largeurs(table, 90, 480, 100, 130);
+
+        message.setFont(Charte.TEXTE_NORMAL);
+        message.setForeground(Charte.TEXTE_SECONDAIRE);
+
         centre.add(haut, BorderLayout.NORTH);
-        centre.add(scroll, BorderLayout.CENTER);
+        centre.add(liste, BorderLayout.CENTER);
+        centre.add(message, BorderLayout.SOUTH);
+        zone.add(centre, BorderLayout.CENTER);
+        setContentPane(zone);
 
-        principal.add(centre, BorderLayout.CENTER);
-
-        setContentPane(principal);
+        // Par défaut : le mois en cours
+        LocalDate aujourdHui = LocalDate.now();
+        txtDateDebut.setText(aujourdHui.withDayOfMonth(1).format(FORMAT_DATE));
+        txtDateFin.setText(aujourdHui.format(FORMAT_DATE));
+        filtrer();
     }
 
-    private JPanel creerCarte(
-            String titre,
-            JLabel valeur,
-            Color couleur
-    ) {
+    private JComponent barreFiltre() {
+        CartePanel barre = Charte.carte(12);
+        barre.setLayout(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        txtDateDebut.setToolTipText("JJ/MM/AAAA");
+        txtDateFin.setToolTipText("JJ/MM/AAAA");
+        txtDateFin.addActionListener(e -> filtrer());
 
-        JPanel carte = new JPanel();
-        carte.setLayout(new BoxLayout(carte, BoxLayout.Y_AXIS));
-        carte.setBackground(Color.WHITE);
+        JButton btnFiltrer = Charte.boutonPrincipal("Afficher", IconeCharte.Type.RECHERCHE);
+        btnFiltrer.addActionListener(e -> filtrer());
+        JButton btnMois = Charte.boutonSecondaire("Ce mois", null);
+        btnMois.addActionListener(e -> periode(LocalDate.now().withDayOfMonth(1), LocalDate.now()));
+        JButton btnAnnee = Charte.boutonSecondaire("Cette année", null);
+        btnAnnee.addActionListener(e -> periode(LocalDate.now().withDayOfYear(1), LocalDate.now()));
 
-        carte.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(
-                        new Color(225, 230, 238)
-                ),
-                BorderFactory.createEmptyBorder(25, 20, 25, 20)
-        ));
-
-        JLabel titreLabel = new JLabel(titre);
-        titreLabel.setFont(new Font("Arial", Font.BOLD, 14));
-        titreLabel.setForeground(Color.GRAY);
-
-        valeur.setFont(new Font("Arial", Font.BOLD, 23));
-        valeur.setForeground(couleur);
-
-        carte.add(titreLabel);
-        carte.add(Box.createVerticalStrut(15));
-        carte.add(valeur);
-
-        return carte;
+        barre.add(Charte.libelle("Du"));
+        barre.add(txtDateDebut);
+        barre.add(Charte.libelle("au"));
+        barre.add(txtDateFin);
+        barre.add(btnFiltrer);
+        barre.add(btnMois);
+        barre.add(btnAnnee);
+        return barre;
     }
 
-    private void styliser(JButton bouton, Color couleur) {
-        bouton.setBackground(couleur);
-        bouton.setForeground(Color.WHITE);
-        bouton.setFont(new Font("Arial", Font.BOLD, 12));
-        bouton.setFocusPainted(false);
-        bouton.setCursor(new Cursor(Cursor.HAND_CURSOR));
+    private void periode(LocalDate debut, LocalDate fin) {
+        txtDateDebut.setText(debut.format(FORMAT_DATE));
+        txtDateFin.setText(fin.format(FORMAT_DATE));
+        filtrer();
     }
 
     private void filtrer() {
-
-        String debut = txtDateDebut.getText().trim();
-        String fin = txtDateFin.getText().trim();
-
-        if (debut.isEmpty() || fin.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    "Veuillez saisir les deux dates.");
+        LocalDate debut;
+        LocalDate fin;
+        try {
+            debut = LocalDate.parse(txtDateDebut.getText().trim(), FORMAT_DATE);
+            fin = LocalDate.parse(txtDateFin.getText().trim(), FORMAT_DATE);
+        } catch (DateTimeParseException e) {
+            JOptionPane.showMessageDialog(this, "Format invalide. Utilisez le format JJ/MM/AAAA.",
+                    "Erreur de date", JOptionPane.WARNING_MESSAGE);
             return;
         }
-
-        JOptionPane.showMessageDialog(this,
-                "Le filtre sera connecté au service financier.");
+        afficher(controller.rapport(debut, fin));
     }
 
-    // Préparation pour les données provenant de la base de données
-    public void actualiserRapport(
-            BigDecimal recettes,
-            BigDecimal charges
-    ) {
+    private void afficher(ResponseDTO<RapportFinancierDTO> reponse) {
+        message.setText(reponse.message() == null ? " " : reponse.message());
+        message.setForeground(reponse.succes() ? Charte.TEXTE_SECONDAIRE : Charte.ROUGE);
+        if (!reponse.succes()) {
+            return;
+        }
+        RapportFinancierDTO r = reponse.data();
+        lblRecettes.setText(formaterMAD(r.getTotalRecettes()));
+        lblCharges.setText(formaterMAD(r.getTotalCharges()));
+        lblSolde.setText(formaterMAD(r.getSolde()));
+        lblSolde.setForeground(r.getSolde().signum() < 0 ? Charte.ROUGE : Charte.PETROLE);
 
-        BigDecimal solde = recettes.subtract(charges);
-
-        lblRecettes.setText(recettes + " MAD");
-        lblCharges.setText(charges + " MAD");
-        lblSolde.setText(solde + " MAD");
+        model.setRowCount(0);
+        for (RapportFinancierDTO.Ligne l : r.getLignes()) {
+            boolean recette = "RECETTE".equals(l.type());
+            model.addRow(new Object[]{
+                    recette ? "Recette" : "Charge",
+                    l.description(),
+                    l.date().format(FORMAT_DATE),
+                    (recette ? "+ " : "- ") + formaterMAD(l.montant())
+            });
+        }
     }
 }

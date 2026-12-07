@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 USE dental_ops_db;
 
 SET FOREIGN_KEY_CHECKS = 0;

@@ -204,6 +204,65 @@ public class CaisseServiceTest extends TestCase {
         assertEquals(0, reponse.data().getTotalParMode().get("VIREMENT").signum());
     }
 
+    // ----- US-13 : anti-doublon, historique et reçu -----
+
+    public void testUS13PaiementIdentiqueDuJourDemandeConfirmation() {
+        facture(1, "500.00", "0", "VALIDEE");
+        assertTrue(service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("100.00"), "ESPECES")).succes());
+
+        ResponseDTO<FactureDTO> doublon =
+                service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("100.00"), "ESPECES"));
+
+        assertFalse(doublon.succes());
+        assertTrue(doublon.message().startsWith(ma.dental_ops.service.api.CaisseService.DOUBLON_POSSIBLE));
+        assertEquals(new BigDecimal("100.00"), factures.get(0).getMontantPaye());
+    }
+
+    public void testUS13DoublonConfirmeEstEnregistre() {
+        facture(1, "500.00", "0", "VALIDEE");
+        service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("100.00"), "ESPECES"));
+
+        PaiementRequestDTO confirme = new PaiementRequestDTO(1L, new BigDecimal("100.00"), "ESPECES", true);
+
+        assertTrue(service.encaisserPaiement(confirme).succes());
+        assertEquals(new BigDecimal("200.00"), factures.get(0).getMontantPaye());
+    }
+
+    public void testUS13MontantOuModeDifferentPasUnDoublon() {
+        facture(1, "500.00", "0", "VALIDEE");
+        service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("100.00"), "ESPECES"));
+
+        assertTrue(service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("100.00"), "CARTE")).succes());
+        assertTrue(service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("50.00"), "ESPECES")).succes());
+    }
+
+    public void testUS13HistoriqueDesPaiementsDUneFacture() {
+        facture(1, "500.00", "0", "VALIDEE");
+        facture(2, "300.00", "0", "VALIDEE");
+        service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("200.00"), "ESPECES"));
+        service.encaisserPaiement(new PaiementRequestDTO(2L, new BigDecimal("300.00"), "CARTE"));
+        service.encaisserPaiement(new PaiementRequestDTO(1L, new BigDecimal("300.00"), "VIREMENT"));
+
+        ResponseDTO<List<PaiementDTO>> historique = service.getHistoriquePaiements(1L);
+
+        assertTrue(historique.succes());
+        assertEquals(2, historique.data().size());
+        assertEquals(new BigDecimal("200.00"), historique.data().get(0).getMontant());
+        assertEquals("VIREMENT", historique.data().get(1).getModePaiement());
+        assertEquals("PAYEE", factures.get(0).getStatut());
+    }
+
+    public void testUS13HistoriqueFactureInconnue() {
+        assertFalse(service.getHistoriquePaiements(99L).succes());
+        assertFalse(service.getHistoriquePaiements(null).succes());
+    }
+
+    public void testUS13HistoriqueSansConnexionRefuse() {
+        facture(1, "500.00", "0", "VALIDEE");
+        Session.getInstance().deconnecter();
+        assertFalse(service.getHistoriquePaiements(1L).succes());
+    }
+
     /** Faux repository en mémoire : les factures de la liste, les paiements ajoutés à montantPaye. */
     private final class FakeFactureRepository implements FactureRepository {
         private final List<PaiementDTO> paiements = new ArrayList<>();
@@ -228,6 +287,10 @@ public class CaisseServiceTest extends TestCase {
 
         @Override public List<PaiementDTO> findPaiementsDuJour(LocalDate date) {
             return paiements.stream().filter(p -> p.getDatePaiement().equals(date)).toList();
+        }
+
+        @Override public List<PaiementDTO> findPaiementsParFacture(Long factureId) {
+            return paiements.stream().filter(p -> p.getFactureId().equals(factureId)).toList();
         }
     }
 

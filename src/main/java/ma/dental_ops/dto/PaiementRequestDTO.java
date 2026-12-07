@@ -16,4 +16,10 @@ public class PaiementRequestDTO {
     private Long factureId;
     private BigDecimal montant;
     private String modePaiement;
+    /** true : la secrétaire a confirmé un paiement identique déjà saisi aujourd'hui (US-13). */
+    private boolean confirmerDoublon;
+
+    public PaiementRequestDTO(Long factureId, BigDecimal montant, String modePaiement) {
+        this(factureId, montant, modePaiement, false);
+    }
 }

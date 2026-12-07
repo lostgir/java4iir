@@ -140,6 +140,20 @@ public class CaisseServiceImpl implements CaisseService {
                         + formaterMAD(facture.getResteAPayer()) + ").");
             }
 
+            // US-13 : anti-doublon. Un paiement identique (même montant, même mode) déjà saisi
+            // aujourd'hui sur cette facture est souvent un double clic ou une double saisie.
+            if (!demande.isConfirmerDoublon()) {
+                LocalDate aujourdHui = LocalDate.now();
+                boolean identique = factureRepository.findPaiementsParFacture(facture.getId()).stream()
+                        .anyMatch(p -> aujourdHui.equals(p.getDatePaiement())
+                                && mode.name().equals(p.getModePaiement())
+                                && p.getMontant() != null && p.getMontant().compareTo(montant) == 0);
+                if (identique) {
+                    return ResponseDTO.echec(DOUBLON_POSSIBLE + " : un paiement de " + formaterMAD(montant)
+                            + " (" + mode.getLibelle() + ") a déjà été encaissé aujourd'hui sur cette facture.");
+                }
+            }
+
             factureRepository.enregistrerPaiement(facture.getId(), montant.setScale(2, RoundingMode.UNNECESSARY),
                     LocalDate.now(), mode.name());
 
@@ -183,6 +197,26 @@ public class CaisseServiceImpl implements CaisseService {
                     ? "Aucun encaissement ce jour."
                     : paiements.size() + " paiement(s) : " + formaterMAD(total) + ".";
             return ResponseDTO.succes(caisse, message);
+        } catch (RuntimeException e) {
+            return ResponseDTO.echec(e.getMessage());
+        }
+    }
+
+    @Override
+    public ResponseDTO<List<PaiementDTO>> getHistoriquePaiements(Long factureId) {
+        try {
+            Session.getInstance().exiger(Droit.CONSULTER_FINANCES);
+            if (factureId == null) {
+                return ResponseDTO.echec("Choisissez une facture.");
+            }
+            if (factureRepository.findFactureAvecPaiements(factureId) == null) {
+                return ResponseDTO.echec("Facture introuvable.");
+            }
+            List<PaiementDTO> paiements = List.copyOf(factureRepository.findPaiementsParFacture(factureId));
+            String message = paiements.isEmpty()
+                    ? "Aucun paiement sur cette facture."
+                    : paiements.size() + " paiement(s) enregistré(s).";
+            return ResponseDTO.succes(paiements, message);
         } catch (RuntimeException e) {
             return ResponseDTO.echec(e.getMessage());
         }

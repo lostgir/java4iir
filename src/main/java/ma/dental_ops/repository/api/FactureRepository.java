@@ -28,4 +28,7 @@ public interface FactureRepository {
 
     // Paiements valides (PAYE) d'une journée, avec le nom du patient
     List<PaiementDTO> findPaiementsDuJour(LocalDate date);
+
+    // US-13 : historique des paiements valides (PAYE) d'une facture, du plus ancien au plus récent
+    List<PaiementDTO> findPaiementsParFacture(Long factureId);
 }
