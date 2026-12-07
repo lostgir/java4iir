@@ -10,6 +10,8 @@ import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.SituationFinanciereDTO;
 import ma.dental_ops.ui.controller.CaisseController;
 import ma.dental_ops.ui.controller.PatientController;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -21,15 +23,15 @@ public class PatientListView extends JFrame {
     private static final int PAGE_SIZE = 25;
     private final PatientController controller;
     private final CaisseController caisseController;
-    private final JTextField recherche = new JTextField(24);
+    private final JTextField recherche = Charte.champ(new JTextField(24));
     private final JLabel pagination = new JLabel(" ");
     private final DefaultTableModel model = new DefaultTableModel(
-            new Object[]{"ID", "Nom", "Prénom", "Téléphone", "Email", "Archivé"}, 0) {
+            new Object[]{"ID", "Nom", "Prénom", "Téléphone", "Email", "État"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable table = new JTable(model);
-    private final JButton precedent = new JButton("Précédent");
-    private final JButton suivant = new JButton("Suivant");
+    private final JButton precedent = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_GAUCHE);
+    private final JButton suivant = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_DROITE);
     private int page;
     private int totalPages;
 
@@ -41,7 +43,8 @@ public class PatientListView extends JFrame {
         this.controller = controller;
         this.caisseController = caisseController;
         setTitle("DentalSoft - Patients");
-        setSize(1000, 560);
+        setSize(1140, 660);
+        setMinimumSize(new Dimension(1100, 520));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         construire();
@@ -49,46 +52,63 @@ public class PatientListView extends JFrame {
     }
 
     private void construire() {
+        JButton btnNouveau = Charte.boutonPrincipal("Nouveau patient", IconeCharte.Type.PLUS);
+        btnNouveau.addActionListener(e -> creerPatient());
+        JPanel zone = ElementsVue.zoneTravail(Charte.enTete(IconeCharte.Type.UTILISATEURS, "Patients",
+                "Recherche, création, modification et archivage des patients", btnNouveau));
+
         // --- Zone de recherche ---
-        JPanel filtres = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton chercher = new JButton("Rechercher");
-        filtres.add(new JLabel("Nom, téléphone ou n° dossier :"));
+        JPanel filtres = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        filtres.setOpaque(false);
+        JButton chercher = Charte.boutonSecondaire("Rechercher", null);
+        filtres.add(Charte.libelle("Nom, téléphone ou n° dossier"));
         filtres.add(recherche);
         filtres.add(chercher);
         chercher.addActionListener(e -> { page = 0; chargerPage(); });
         recherche.addActionListener(e -> { page = 0; chargerPage(); });
-        add(filtres, BorderLayout.NORTH);
 
         // --- Tableau ---
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        JComponent liste = ElementsVue.tableau(table);
+        ElementsVue.badgeStatut(table, 5);
+        ElementsVue.largeurs(table, 60, 180, 180, 150, 260, 110);
+        JPanel centre = new JPanel(new BorderLayout(0, 12));
+        centre.setOpaque(false);
+        centre.add(filtres, BorderLayout.NORTH);
+        centre.add(liste, BorderLayout.CENTER);
+        zone.add(centre, BorderLayout.CENTER);
 
         // --- Actions (T13 / US-02 / US-03) ---
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton btnNouveau = new JButton("Nouveau patient");
-        JButton btnModifier = new JButton("Modifier");
-        JButton btnArchiver = new JButton("Archiver / Désarchiver");
-        btnNouveau.addActionListener(e -> creerPatient());
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        actions.setOpaque(false);
+        JButton btnModifier = Charte.boutonSecondaire("Modifier", null);
+        JButton btnArchiver = Charte.boutonSecondaire("Archiver / Désarchiver", null);
         btnModifier.addActionListener(e -> modifierPatient());
         btnArchiver.addActionListener(e -> archiverPatient());
-        actions.add(btnNouveau);
         actions.add(btnModifier);
         actions.add(btnArchiver);
         // Le dossier médical est réservé au médecin (§1.4)
         if (Session.getInstance().peut(Droit.GERER_DOSSIER_MEDICAL)) {
-            JButton btnDossier = new JButton("Ouvrir le dossier");
+            JButton btnDossier = Charte.boutonSecondaire("Ouvrir le dossier", null);
             btnDossier.addActionListener(e -> ouvrirDossier());
             actions.add(btnDossier);
         }
         // Caisse : situation financière (secrétaire et médecin, en lecture)
         if (caisseController != null && Session.getInstance().peut(Droit.CONSULTER_FINANCES)) {
-            JButton btnFinances = new JButton("Situation financière");
+            JButton btnFinances = Charte.boutonSecondaire("Situation financière", null);
             btnFinances.addActionListener(e -> ouvrirSituationFinanciere());
             actions.add(btnFinances);
         }
 
         // --- Navigation ---
-        JPanel navigation = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel navigation = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        navigation.setOpaque(false);
+        pagination.setFont(Charte.TEXTE_NORMAL);
+        pagination.setForeground(Charte.TEXTE_SECONDAIRE);
+        precedent.setToolTipText("Page précédente");
+        suivant.setToolTipText("Page suivante");
+        precedent.setDisabledIcon(new IconeCharte(IconeCharte.Type.CHEVRON_GAUCHE, 16, Charte.BORDURE));
+        suivant.setDisabledIcon(new IconeCharte(IconeCharte.Type.CHEVRON_DROITE, 16, Charte.BORDURE));
         navigation.add(precedent);
         navigation.add(pagination);
         navigation.add(suivant);
@@ -96,9 +116,11 @@ public class PatientListView extends JFrame {
         suivant.addActionListener(e -> { if (page + 1 < totalPages) { page++; chargerPage(); } });
 
         JPanel bas = new JPanel(new BorderLayout());
+        bas.setOpaque(false);
         bas.add(actions, BorderLayout.WEST);
         bas.add(navigation, BorderLayout.EAST);
-        add(bas, BorderLayout.SOUTH);
+        zone.add(bas, BorderLayout.SOUTH);
+        setContentPane(zone);
     }
 
     private void chargerPage() {
@@ -106,7 +128,7 @@ public class PatientListView extends JFrame {
             PageResult<PatientSecretariatDTO> result = controller.rechercher(recherche.getText(), page, PAGE_SIZE);
             model.setRowCount(0);
             for (PatientSecretariatDTO p : result.items()) {
-                model.addRow(new Object[]{p.getId(), p.getNom(), p.getPrenom(), p.getTelephone(), p.getEmail(), p.isArchive() ? "Oui" : "Non"});
+                model.addRow(new Object[]{p.getId(), p.getNom(), p.getPrenom(), p.getTelephone(), p.getEmail(), p.isArchive() ? "Archivé" : "Actif"});
             }
             totalPages = result.totalPages();
             pagination.setText(result.totalItems() + " patient(s) · page " + (totalPages == 0 ? 0 : page + 1) + " / " + totalPages);
