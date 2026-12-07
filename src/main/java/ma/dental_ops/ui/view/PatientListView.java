@@ -123,6 +123,13 @@ public class PatientListView extends JFrame {
         setContentPane(zone);
     }
 
+    /** Lance une recherche depuis la barre supérieure du menu principal (E-01). */
+    public void rechercher(String texte) {
+        recherche.setText(texte == null ? "" : texte.trim());
+        page = 0;
+        chargerPage();
+    }
+
     private void chargerPage() {
         try {
             PageResult<PatientSecretariatDTO> result = controller.rechercher(recherche.getText(), page, PAGE_SIZE);

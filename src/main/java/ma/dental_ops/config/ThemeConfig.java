@@ -39,6 +39,14 @@ public final class ThemeConfig {
         UIManager.put("Component.borderColor", Charte.BORDURE);
         UIManager.put("Button.default.background", Charte.TURQUOISE);
         UIManager.put("Button.default.foreground", Charte.BLANC);
+        // Bouton par défaut (OK des messages) : rester lisible quand il a le focus ou au survol
+        UIManager.put("Button.default.focusedBackground", Charte.TURQUOISE);
+        UIManager.put("Button.default.hoverBackground", Charte.TURQUOISE_FONCE);
+        UIManager.put("Button.default.pressedBackground", Charte.PETROLE);
+        UIManager.put("Button.default.borderColor", Charte.TURQUOISE);
+        UIManager.put("Button.default.focusedBorderColor", Charte.TURQUOISE_FONCE);
+        UIManager.put("Button.default.focusColor", Charte.TURQUOISE_CLAIR);
+        UIManager.put("Button.default.boldText", true);
         UIManager.put("Table.selectionBackground", Charte.TURQUOISE_CLAIR);
         UIManager.put("Table.selectionForeground", Charte.TEXTE);
         UIManager.put("TableHeader.background", Charte.TURQUOISE_CLAIR);
