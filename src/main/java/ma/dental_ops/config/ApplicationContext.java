@@ -250,6 +250,25 @@ public final class ApplicationContext {
         register(CertificatMedicalService.class, createOuDefaut("service.certificatMedical", CertificatMedicalService.class,
                 "ma.dental_ops.service.implementation.CertificatMedicalServiceImpl",
                 new Class<?>[]{CertificatMedicalRepository.class}, getBean(CertificatMedicalRepository.class)));
+        // ----- Rapports financiers : recettes, charges et solde (clés facultatives) -----
+        register(RapportRepository.class, createOuDefaut("repository.rapport", RapportRepository.class,
+                "ma.dental_ops.repository.jdbcMySql.RapportRepositoryImpl",
+                new Class<?>[]{JdbcConnectionFactory.class}, connectionFactory));
+        register(RapportService.class, createOuDefaut("service.rapport", RapportService.class,
+                "ma.dental_ops.service.implementation.RapportServiceImpl",
+                new Class<?>[]{RapportRepository.class}, getBean(RapportRepository.class)));
+        register(RapportController.class, createOuDefaut("controller.rapport", RapportController.class,
+                "ma.dental_ops.ui.controller.RapportController",
+                new Class<?>[]{RapportService.class}, getBean(RapportService.class)));
+        // ----- US-07 : antécédents médicaux (clés facultatives) -----
+        register(AntecedentMedicalService.class, createOuDefaut("service.antecedentMedical", AntecedentMedicalService.class,
+                "ma.dental_ops.service.implementation.AntecedentMedicalServiceImpl",
+                new Class<?>[]{AntecedentMedicalRepository.class, DossierMedicalRepository.class},
+                getBean(AntecedentMedicalRepository.class), dossierRepository));
+        register(AntecedentController.class, createOuDefaut("controller.antecedent", AntecedentController.class,
+                "ma.dental_ops.ui.controller.AntecedentController",
+                new Class<?>[]{AntecedentMedicalService.class, PatientService.class},
+                getBean(AntecedentMedicalService.class), getBean(PatientService.class)));
         register(LoginController.class, createOuDefaut("controller.login", LoginController.class,
                 "ma.dental_ops.ui.controller.LoginController",
                 new Class<?>[]{AuthService.class, LoginFormValidator.class}, getBean(AuthService.class), getBean(LoginFormValidator.class)));

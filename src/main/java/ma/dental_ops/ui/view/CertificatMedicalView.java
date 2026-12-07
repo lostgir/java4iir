@@ -3,6 +3,10 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.domain.CertificatMedical;
 import ma.dental_ops.ui.controller.CertificatMedicalController;
+import ma.dental_ops.ui.view.charte.BoutonCharte;
+import ma.dental_ops.ui.view.charte.CartePanel;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -17,6 +21,8 @@ public class CertificatMedicalView extends JFrame {
     private JTextField txtDate;
     private JTextField txtMotif;
     private JTextField txtDuree;
+    private JTextField txtDebutRepos;
+    private JTextField txtFinRepos;
     private JTextArea txtObservations;
 
     private DefaultTableModel model;
@@ -25,10 +31,8 @@ public class CertificatMedicalView extends JFrame {
         this.controller = controller;
 
         setTitle("Gestion des certificats médicaux");
-        setSize(1000, 650);
         setMinimumSize(new Dimension(900, 600));
-        setExtendedState(JFrame.MAXIMIZED_BOTH);
-        setLocationRelativeTo(null);
+        Charte.tailleInitiale(this, 1100, 780);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         initComponents();
@@ -37,77 +41,86 @@ public class CertificatMedicalView extends JFrame {
 
     private void initComponents() {
 
-        setLayout(new BorderLayout(10, 10));
-        getContentPane().setBackground(new Color(245, 248, 250));
+        Charte.fenetre(this);
+        setLayout(new BorderLayout());
 
-        JLabel titre = new JLabel("Gestion des certificats médicaux");
-        titre.setFont(new Font("Arial", Font.BOLD, 24));
-        titre.setForeground(new Color(20, 60, 90));
-        titre.setBorder(BorderFactory.createEmptyBorder(20, 20, 10, 20));
+        add(Charte.enTete(IconeCharte.Type.CRAYON, "Gestion des certificats médicaux",
+                "Certificats délivrés à l'issue des consultations"), BorderLayout.NORTH);
 
-        add(titre, BorderLayout.NORTH);
-
-        JPanel contenu = new JPanel(new BorderLayout(15, 15));
-        contenu.setBackground(new Color(245, 248, 250));
-        contenu.setBorder(BorderFactory.createEmptyBorder(10, 20, 20, 20));
+        JPanel contenu = new JPanel(new BorderLayout(0, 16));
+        contenu.setOpaque(false);
+        contenu.setBorder(BorderFactory.createEmptyBorder(0, 28, 24, 28));
 
         // FORMULAIRE
-        JPanel formulaire = new JPanel(new GridBagLayout());
-        formulaire.setBackground(Color.WHITE);
-        formulaire.setBorder(BorderFactory.createTitledBorder("Nouveau certificat médical"));
+        JPanel champs = new JPanel(new GridBagLayout());
+        champs.setOpaque(false);
 
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(10, 10, 10, 10);
+        gbc.insets = new Insets(6, 8, 6, 8);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        txtConsultation = new JTextField(15);
-        txtDate = new JTextField(LocalDate.now().toString(), 15);
-        txtMotif = new JTextField(20);
-        txtDuree = new JTextField(15);
+        txtConsultation = Charte.champ(new JTextField(15));
+        txtDate = Charte.champ(new JTextField(LocalDate.now().toString(), 15));
+        txtMotif = Charte.champ(new JTextField(20));
+        txtDuree = Charte.champ(new JTextField(15));
         txtObservations = new JTextArea(4, 30);
         txtObservations.setLineWrap(true);
         txtObservations.setWrapStyleWord(true);
+        txtObservations.setFont(Charte.TEXTE_NORMAL);
+        txtObservations.setForeground(Charte.TEXTE);
+        txtObservations.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
-        ajouterChamp(formulaire, gbc, 0, 0, "ID Consultation :", txtConsultation);
-        ajouterChamp(formulaire, gbc, 1, 0, "Date :", txtDate);
-        ajouterChamp(formulaire, gbc, 0, 1, "Motif :", txtMotif);
-        ajouterChamp(formulaire, gbc, 1, 1, "Durée de repos (jours) :", txtDuree);
+        ajouterChamp(champs, gbc, 0, 0, "ID Consultation", txtConsultation);
+        ajouterChamp(champs, gbc, 1, 0, "Date", txtDate);
+        ajouterChamp(champs, gbc, 0, 1, "Motif", txtMotif);
+        ajouterChamp(champs, gbc, 1, 1, "Durée de repos (jours)", txtDuree);
 
-        gbc.gridx = 0;
-        gbc.gridy = 2;
-        formulaire.add(new JLabel("Observations :"), gbc);
-
-        gbc.gridx = 1;
-        gbc.gridwidth = 3;
-        formulaire.add(new JScrollPane(txtObservations), gbc);
-        gbc.gridwidth = 1;
-
-        JButton btnAjouter = new JButton("Enregistrer certificat");
-        btnAjouter.setBackground(new Color(25, 135, 84));
-        btnAjouter.setForeground(Color.WHITE);
-        btnAjouter.addActionListener(e -> ajouterCertificat());
-
-        JButton btnVider = new JButton("Vider");
-        btnVider.addActionListener(e -> viderFormulaire());
-
-        JPanel actionsFormulaire = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        actionsFormulaire.setBackground(Color.WHITE);
-        actionsFormulaire.add(btnVider);
-        actionsFormulaire.add(btnAjouter);
+        txtDebutRepos = Charte.champ(new JTextField(15));
+        txtFinRepos = Charte.champ(new JTextField(15));
+        txtDebutRepos.setToolTipText("AAAA-MM-JJ, facultatif");
+        txtFinRepos.setToolTipText("AAAA-MM-JJ, facultatif, pas avant le début");
+        ajouterChamp(champs, gbc, 0, 2, "Début du repos", txtDebutRepos);
+        ajouterChamp(champs, gbc, 1, 2, "Fin du repos", txtFinRepos);
 
         gbc.gridx = 0;
         gbc.gridy = 3;
-        gbc.gridwidth = 4;
-        formulaire.add(actionsFormulaire, gbc);
+        gbc.weightx = 0;
+        gbc.anchor = GridBagConstraints.NORTHWEST;
+        champs.add(Charte.libelle("Observations"), gbc);
+
+        gbc.gridx = 1;
+        gbc.gridwidth = 3;
+        gbc.weightx = 1;
+        JScrollPane zoneObservations = Charte.defilement(txtObservations);
+        zoneObservations.setBorder(Charte.bordureChamp());
+        champs.add(zoneObservations, gbc);
+        gbc.gridwidth = 1;
+
+        BoutonCharte btnAjouter = Charte.boutonPrincipal("Enregistrer certificat", IconeCharte.Type.PLUS);
+        btnAjouter.addActionListener(e -> ajouterCertificat());
+
+        BoutonCharte btnVider = Charte.boutonSecondaire("Vider", null);
+        btnVider.addActionListener(e -> viderFormulaire());
+
+        JPanel actionsFormulaire = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actionsFormulaire.setOpaque(false);
+        actionsFormulaire.add(btnVider);
+        actionsFormulaire.add(btnAjouter);
+
+        CartePanel formulaire = Charte.carte(20);
+        formulaire.setLayout(new BorderLayout(0, 12));
+        formulaire.add(titreCarte("Nouveau certificat médical"), BorderLayout.NORTH);
+        formulaire.add(champs, BorderLayout.CENTER);
+        formulaire.add(actionsFormulaire, BorderLayout.SOUTH);
 
         // TABLEAU
-        JPanel tableauPanel = new JPanel(new BorderLayout(10, 10));
-        tableauPanel.setBackground(Color.WHITE);
-        tableauPanel.setBorder(BorderFactory.createTitledBorder("Liste des certificats"));
+        CartePanel tableauPanel = Charte.carte(20);
+        tableauPanel.setLayout(new BorderLayout(0, 12));
+        tableauPanel.add(titreCarte("Liste des certificats"), BorderLayout.NORTH);
 
         model = new DefaultTableModel(
                 new String[]{"ID", "Consultation", "Date", "Motif",
-                        "Durée repos", "Observations"}, 0) {
+                        "Durée repos", "Début repos", "Fin repos", "Observations"}, 0) {
 
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -116,20 +129,18 @@ public class CertificatMedicalView extends JFrame {
         };
 
         JTable table = new JTable(model);
-        table.setRowHeight(25);
+        Charte.styliserTable(table, 40);
 
-        tableauPanel.add(new JScrollPane(table), BorderLayout.CENTER);
+        tableauPanel.add(Charte.defilement(table), BorderLayout.CENTER);
 
-        JButton btnSupprimer = new JButton("Supprimer");
-        btnSupprimer.setBackground(new Color(220, 53, 69));
-        btnSupprimer.setForeground(Color.WHITE);
+        BoutonCharte btnSupprimer = Charte.boutonDanger("Supprimer", IconeCharte.Type.CORBEILLE);
         btnSupprimer.addActionListener(e -> supprimerCertificat(table));
 
-        JButton btnActualiser = new JButton("Actualiser");
+        BoutonCharte btnActualiser = Charte.boutonSecondaire("Actualiser", null);
         btnActualiser.addActionListener(e -> chargerCertificats());
 
-        JPanel actionsTableau = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        actionsTableau.setBackground(Color.WHITE);
+        JPanel actionsTableau = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        actionsTableau.setOpaque(false);
         actionsTableau.add(btnActualiser);
         actionsTableau.add(btnSupprimer);
 
@@ -147,10 +158,20 @@ public class CertificatMedicalView extends JFrame {
         gbc.gridx = x * 2;
         gbc.gridy = y;
         gbc.gridwidth = 1;
-        panel.add(new JLabel(label), gbc);
+        gbc.weightx = 0;
+        gbc.anchor = GridBagConstraints.WEST;
+        panel.add(Charte.libelle(label), gbc);
 
         gbc.gridx = x * 2 + 1;
+        gbc.weightx = 1;
         panel.add(champ, gbc);
+    }
+
+    private static JLabel titreCarte(String texte) {
+        JLabel titre = new JLabel(texte);
+        titre.setFont(Charte.TITRE_CARTE);
+        titre.setForeground(Charte.PETROLE);
+        return titre;
     }
 
     private void ajouterCertificat() {
@@ -174,6 +195,8 @@ public class CertificatMedicalView extends JFrame {
                     .motif(motif)
                     .dureeRepos(duree)
                     .observations(txtObservations.getText().trim())
+                    .dateDebut(lireDate(txtDebutRepos))
+                    .dateFin(lireDate(txtFinRepos))
                     .build();
 
             controller.creerCertificat(certificat);
@@ -203,6 +226,8 @@ public class CertificatMedicalView extends JFrame {
                         certificat.getDateCertificat(),
                         certificat.getMotif(),
                         certificat.getDureeRepos(),
+                        certificat.getDateDebut(),
+                        certificat.getDateFin(),
                         certificat.getObservations()
                 });
             }
@@ -255,6 +280,13 @@ public class CertificatMedicalView extends JFrame {
         txtDate.setText(LocalDate.now().toString());
         txtMotif.setText("");
         txtDuree.setText("");
+        txtDebutRepos.setText("");
+        txtFinRepos.setText("");
         txtObservations.setText("");
+    }
+
+    private static LocalDate lireDate(JTextField champ) {
+        String texte = champ.getText().trim();
+        return texte.isEmpty() ? null : LocalDate.parse(texte);
     }
 }

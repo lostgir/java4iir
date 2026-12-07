@@ -17,5 +17,11 @@ public interface OrdonnanceService {
 
     List<OrdonnanceMedicament> afficherMedicaments(Long ordonnanceId);
 
+    /** Modifie une ordonnance en brouillon ; une ordonnance émise est refusée. */
+    Ordonnance modifierOrdonnance(Ordonnance ordonnance, List<OrdonnanceMedicament> medicaments);
+
+    /** Émet l'ordonnance : elle ne peut plus être modifiée ni supprimée. */
+    Ordonnance emettreOrdonnance(Long id);
+
     void supprimerOrdonnance(Long id);
 }

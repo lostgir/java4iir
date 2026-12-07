@@ -6,9 +6,11 @@ import ma.dental_ops.common.security.Session;
 import ma.dental_ops.dto.CaisseJourDTO;
 import ma.dental_ops.dto.FactureDTO;
 import ma.dental_ops.dto.PaiementDTO;
+import ma.dental_ops.dto.PaiementRequestDTO;
 import ma.dental_ops.dto.PatientSecretariatDTO;
 import ma.dental_ops.dto.ResponseDTO;
 import ma.dental_ops.dto.SituationFinanciereDTO;
+import ma.dental_ops.service.api.CaisseService;
 import ma.dental_ops.ui.controller.CaisseController;
 import ma.dental_ops.ui.view.charte.Charte;
 import ma.dental_ops.ui.view.charte.IconeCharte;
@@ -57,6 +59,7 @@ public class CaisseView extends JFrame {
     private final JLabel messagePatient = new JLabel(" ");
     private SituationFinanciereDTO situation;
     private JButton btnEncaisser;
+    private JButton btnHistorique;
 
     // --- Onglet Encaissements du jour ---
     private final JTextField champDate = Charte.champ(new JTextField(9));
@@ -175,6 +178,10 @@ public class CaisseView extends JFrame {
             lecture.setForeground(Charte.TEXTE_SECONDAIRE);
             actions.add(lecture);
         }
+        btnHistorique = Charte.boutonSecondaire("Historique et reçus", null);
+        btnHistorique.addActionListener(e -> ouvrirHistorique());
+        btnHistorique.setEnabled(false);
+        actions.add(btnHistorique);
         JButton actualiser = Charte.boutonSecondaire("Actualiser", null);
         actualiser.addActionListener(e -> chargerSituation());
         actions.add(actualiser);
@@ -347,15 +354,51 @@ public class CaisseView extends JFrame {
         PaiementDialog dialog = new PaiementDialog(this, facture);
         dialog.setVisible(true);
         if (!dialog.estValide()) return;
-        if (afficher(controller.encaisser(dialog.getDemande()))) {
+        PaiementRequestDTO demande = dialog.getDemande();
+        ResponseDTO<FactureDTO> reponse = controller.encaisser(demande);
+        // US-13 : paiement identique déjà saisi aujourd'hui -> la secrétaire confirme ou annule
+        if (!reponse.succes() && reponse.message() != null
+                && reponse.message().startsWith(CaisseService.DOUBLON_POSSIBLE)) {
+            int choix = JOptionPane.showConfirmDialog(this,
+                    reponse.message() + "\nEnregistrer quand même ce paiement ?",
+                    "Doublon possible", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (choix != JOptionPane.YES_OPTION) return;
+            demande.setConfirmerDoublon(true);
+            reponse = controller.encaisser(demande);
+        }
+        if (afficher(reponse)) {
             chargerSituation();
             chargerJour();
+            proposerRecu(reponse.data() != null ? reponse.data() : facture);
         }
     }
 
+    /** US-13 : après un encaissement, propose d'afficher le reçu du paiement. */
+    private void proposerRecu(FactureDTO facture) {
+        int choix = JOptionPane.showConfirmDialog(this, "Afficher le reçu de ce paiement ?",
+                "Reçu", JOptionPane.YES_NO_OPTION);
+        if (choix != JOptionPane.YES_OPTION) return;
+        RecuDocument recu = HistoriquePaiementsDialog.dernierRecu(controller, facture);
+        if (recu == null) {
+            JOptionPane.showMessageDialog(this, "Reçu introuvable.");
+            return;
+        }
+        recu.apercu(this);
+    }
+
+    private void ouvrirHistorique() {
+        FactureDTO facture = factureCourante();
+        if (facture == null) {
+            JOptionPane.showMessageDialog(this, "Sélectionnez une facture.");
+            return;
+        }
+        new HistoriquePaiementsDialog(this, controller, facture).setVisible(true);
+    }
+
     private void majBoutons() {
-        if (btnEncaisser == null) return;
         FactureDTO f = factureCourante();
+        btnHistorique.setEnabled(f != null);
+        if (btnEncaisser == null) return;
         btnEncaisser.setEnabled(f != null && "VALIDEE".equals(f.getStatut()) && f.getResteAPayer().signum() > 0);
         btnEncaisser.setToolTipText(f != null && "EN_ATTENTE".equals(f.getStatut())
                 ? "Facture à valider d'abord dans l'écran Facturation" : null);

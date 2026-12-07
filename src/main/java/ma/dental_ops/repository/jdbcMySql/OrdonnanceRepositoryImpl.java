@@ -1,6 +1,8 @@
 
 package ma.dental_ops.repository.jdbcMySql;
 
+import ma.dental_ops.common.enums.StatutOrdonnance;
+
 import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.domain.Ordonnance;
 import ma.dental_ops.repository.api.OrdonnanceRepository;
@@ -25,8 +27,8 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
     public Ordonnance save(Ordonnance ordonnance) {
         String sql = """
                 INSERT INTO ordonnance
-                (consultation_id, date_ordonnance, instructions)
-                VALUES (?, ?, ?)
+                (consultation_id, date_ordonnance, instructions, statut)
+                VALUES (?, ?, ?, ?)
                 """;
 
         try (Connection c = connectionFactory.createConnection();
@@ -35,6 +37,7 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
             ps.setLong(1, ordonnance.getConsultationId());
             ps.setDate(2, Date.valueOf(ordonnance.getDateOrdonnance()));
             ps.setString(3, ordonnance.getInstructions());
+            ps.setString(4, statut(ordonnance).name());
 
             ps.executeUpdate();
 
@@ -88,6 +91,38 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
     }
 
     @Override
+    public Ordonnance update(Ordonnance ordonnance) {
+        String sql = """
+                UPDATE ordonnance
+                SET consultation_id = ?, date_ordonnance = ?, instructions = ?, statut = ?
+                WHERE id_ordonnance = ?
+                """;
+
+        try (Connection c = connectionFactory.createConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+
+            ps.setLong(1, ordonnance.getConsultationId());
+            ps.setDate(2, Date.valueOf(ordonnance.getDateOrdonnance()));
+            ps.setString(3, ordonnance.getInstructions());
+            ps.setString(4, statut(ordonnance).name());
+            ps.setLong(5, ordonnance.getId());
+
+            if (ps.executeUpdate() == 0) {
+                throw new RuntimeException("Ordonnance introuvable");
+            }
+
+            return ordonnance;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur de modification de l'ordonnance", e);
+        }
+    }
+
+    private static StatutOrdonnance statut(Ordonnance ordonnance) {
+        return ordonnance.getStatut() == null ? StatutOrdonnance.BROUILLON : ordonnance.getStatut();
+    }
+
+    @Override
     public void deleteById(Long id) {
         String sql = "DELETE FROM ordonnance WHERE id_ordonnance = ?";
 
@@ -108,6 +143,7 @@ public class OrdonnanceRepositoryImpl implements OrdonnanceRepository {
                 .consultationId(rs.getLong("consultation_id"))
                 .dateOrdonnance(rs.getDate("date_ordonnance").toLocalDate())
                 .instructions(rs.getString("instructions"))
+                .statut(StatutOrdonnance.valueOf(rs.getString("statut")))
                 .build();
     }
 }

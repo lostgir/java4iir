@@ -19,5 +19,8 @@ public class CertificatMedical {
     private LocalDate dateCertificat;
     private String motif;
     private Integer dureeRepos;
+    /** Période de repos (facultative) : la fin ne peut pas précéder le début. */
+    private LocalDate dateDebut;
+    private LocalDate dateFin;
     private String observations;
 }

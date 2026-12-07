@@ -2,6 +2,8 @@ package ma.dental_ops.ui.view;
 
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.ui.controller.ActeController;
+import ma.dental_ops.ui.controller.AntecedentController;
+import ma.dental_ops.ui.controller.RapportController;
 import ma.dental_ops.ui.controller.OrdonnanceController;
 import ma.dental_ops.ui.controller.CertificatMedicalController;
 import ma.dental_ops.common.enums.Droit;
@@ -36,6 +38,8 @@ public class MainView extends JFrame {
     private Utilisateur utilisateurConnecte;
     private final Runnable onLogout;
     private final ApplicationContext context;
+    /** Écrans accessibles au rôle connecté (libellé -> ouverture), dans l'ordre du menu. */
+    private final java.util.Map<String, Runnable> menu = new java.util.LinkedHashMap<>();
 
     public MainView() {
         this(null, null);
@@ -77,6 +81,7 @@ public class MainView extends JFrame {
         // Les menus suivent les droits du rôle connecté (§1.4). Masquer un
         // menu ne suffit pas : chaque service vérifie aussi le droit (BNF-01).
         Session session = Session.getInstance();
+        menu.clear();
         JPanel accueil = listeMenus();
         JPanel medical = listeMenus();
         JPanel finances = listeMenus();
@@ -103,6 +108,10 @@ public class MainView extends JFrame {
             ajouterMenu(medical, "Consultations médicales",
                     () -> new ConsultationView(context.getBean(ConsultationService.class)).setVisible(true));
         }
+        if (session.peut(Droit.GERER_DOSSIER_MEDICAL)) {
+            ajouterMenu(medical, "Antécédents médicaux",
+                    () -> new AntecedentView(context.getBean(AntecedentController.class)).setVisible(true));
+        }
         if (session.peut(Droit.GERER_DOCUMENTS_MEDICAUX)) {
             ajouterMenu(medical, "Ordonnances",
                     () -> new OrdonnanceView(context.getBean(OrdonnanceController.class)).setVisible(true));
@@ -124,10 +133,14 @@ public class MainView extends JFrame {
         if (session.peut(Droit.GERER_CHARGES)) {
             ajouterMenu(finances, "Gestion des charges", this::ouvrirCharges);
         }
+        if (session.peut(Droit.GERER_CHARGES) && session.peut(Droit.CONSULTER_FINANCES)) {
+            ajouterMenu(finances, "Rapports financiers",
+                    () -> new RapportView(context.getBean(RapportController.class)).setVisible(true));
+        }
 
         // --- Cabinet ---
         if (session.peut(Droit.CONSULTER_TABLEAU_BORD)) {
-            ajouterMenu(cabinet, "Tableau de bord d'activité", this::ouvrirDashboard);
+            ajouterBouton(cabinet, "Tableau de bord d'activité", this::ouvrirDashboard);
         }
         if (utilisateurConnecte != null && session.peut(Droit.GERER_PROFIL)) {
             ajouterMenu(cabinet, "Mon profil", () -> new MonProfilView(this, this.utilisateurConnecte,
@@ -159,7 +172,13 @@ public class MainView extends JFrame {
         return liste;
     }
 
-    private static void ajouterMenu(JPanel liste, String texte, Runnable action) {
+    /** Ajoute un écran au menu principal et à la barre latérale du tableau de bord. */
+    private void ajouterMenu(JPanel liste, String texte, Runnable action) {
+        menu.put(texte, action);
+        ajouterBouton(liste, texte, action);
+    }
+
+    private static void ajouterBouton(JPanel liste, String texte, Runnable action) {
         JButton bouton = Charte.boutonSecondaire(texte, IconeCharte.Type.CHEVRON_DROITE);
         bouton.setHorizontalAlignment(SwingConstants.LEFT);
         bouton.addActionListener(e -> action.run());
@@ -203,7 +222,7 @@ public class MainView extends JFrame {
 
     private void ouvrirDashboard() {
         DashboardController controller = context.getBean(DashboardController.class);
-        DashboardView view = new DashboardView(controller, this::creerFileAttente);
+        DashboardView view = new DashboardView(controller, this::creerFileAttente, menu);
         view.setVisible(true);
     }
 

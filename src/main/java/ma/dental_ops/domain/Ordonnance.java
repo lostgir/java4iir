@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import ma.dental_ops.common.enums.StatutOrdonnance;
+
 import java.time.LocalDate;
 
 @Data
@@ -17,4 +19,6 @@ public class Ordonnance {
     private Long consultationId;
     private LocalDate dateOrdonnance;
     private String instructions;
+    @Builder.Default
+    private StatutOrdonnance statut = StatutOrdonnance.BROUILLON;
 }

@@ -292,6 +292,16 @@ public final class Charte {
         return c;
     }
 
+    /**
+     * Taille de départ d'une fenêtre (non maximisée), réduite si l'écran est plus petit,
+     * puis centrée.
+     */
+    public static void tailleInitiale(Window f, int largeur, int hauteur) {
+        Rectangle ecran = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        f.setSize(Math.min(largeur, ecran.width), Math.min(hauteur, ecran.height));
+        f.setLocationRelativeTo(null);
+    }
+
     /** Applique le fond de la zone de travail à une fenêtre. */
     public static void fenetre(RootPaneContainer f) {
         f.getContentPane().setBackground(FOND);

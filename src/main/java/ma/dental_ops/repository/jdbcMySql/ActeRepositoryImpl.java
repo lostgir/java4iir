@@ -26,8 +26,8 @@ public class ActeRepositoryImpl implements ActeRepository {
 
         String sql = """
                 INSERT INTO acte
-                (libelle, description, prix, duree_minutes)
-                VALUES (?, ?, ?, ?)
+                (libelle, description, prix, duree_minutes, actif)
+                VALUES (?, ?, ?, ?, ?)
                 """;
 
         try (Connection connection =
@@ -44,6 +44,8 @@ public class ActeRepositoryImpl implements ActeRepository {
             } else {
                 ps.setNull(4, Types.INTEGER);
             }
+
+            ps.setBoolean(5, !Boolean.FALSE.equals(acte.getActif()));
 
             ps.executeUpdate();
 
@@ -113,7 +115,7 @@ public class ActeRepositoryImpl implements ActeRepository {
         String sql = """
                 UPDATE acte
                 SET libelle = ?, description = ?,
-                    prix = ?, duree_minutes = ?
+                    prix = ?, duree_minutes = ?, actif = ?
                 WHERE id_acte = ?
                 """;
 
@@ -131,7 +133,8 @@ public class ActeRepositoryImpl implements ActeRepository {
                 ps.setNull(4, Types.INTEGER);
             }
 
-            ps.setLong(5, acte.getId());
+            ps.setBoolean(5, !Boolean.FALSE.equals(acte.getActif()));
+            ps.setLong(6, acte.getId());
 
             int lignes = ps.executeUpdate();
 
@@ -175,6 +178,7 @@ public class ActeRepositoryImpl implements ActeRepository {
                 .prix(rs.getBigDecimal("prix"))
                 .dureeMinutes(
                         (Integer) rs.getObject("duree_minutes"))
+                .actif(rs.getBoolean("actif"))
                 .build();
     }
 }
