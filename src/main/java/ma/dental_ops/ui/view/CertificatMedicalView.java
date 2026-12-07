@@ -29,10 +29,8 @@ public class CertificatMedicalView extends JFrame {
         this.controller = controller;
 
         setTitle("Gestion des certificats médicaux");
-        setSize(1000, 650);
         setMinimumSize(new Dimension(900, 600));
-        setExtendedState(JFrame.MAXIMIZED_BOTH);
-        setLocationRelativeTo(null);
+        Charte.tailleInitiale(this, 1100, 780);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         initComponents();

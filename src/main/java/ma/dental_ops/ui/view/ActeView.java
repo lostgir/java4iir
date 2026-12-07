@@ -31,9 +31,8 @@ public class ActeView extends JFrame {
         this.controller = controller;
 
         setTitle("DentalSoft - Gestion des interventions");
-        setSize(850, 650);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setLocationRelativeTo(null);
+        Charte.tailleInitiale(this, 1000, 760);
 
         initComponents();
     }

@@ -38,8 +38,7 @@ public class OrdonnanceView extends JFrame {
 
         setTitle("Gestion des ordonnances");
         setMinimumSize(new Dimension(900, 650));
-        setExtendedState(JFrame.MAXIMIZED_BOTH);
-        setLocationRelativeTo(null);
+        Charte.tailleInitiale(this, 1100, 860);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         initComponents();
