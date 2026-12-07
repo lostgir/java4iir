@@ -1,7 +1,7 @@
 
 package ma.dental_ops.repository.jdbcMySql;
 
-import ma.dental_ops.config.DataSource;
+import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.domain.Paiement;
 import ma.dental_ops.repository.api.PaiementRepository;
 
@@ -30,7 +30,7 @@ public class PaiementRepositoryImpl implements PaiementRepository {
                 """;
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection()) {
+                     JdbcConnectionFactory.getInstance().createConnection()) {
 
             connection.setAutoCommit(false);
 
@@ -117,7 +117,7 @@ public class PaiementRepositoryImpl implements PaiementRepository {
                 """;
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     JdbcConnectionFactory.getInstance().createConnection();
              PreparedStatement statement =
                      connection.prepareStatement(sql)) {
 

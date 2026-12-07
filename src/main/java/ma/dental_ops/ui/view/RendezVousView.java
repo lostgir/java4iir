@@ -1,214 +1,306 @@
-
 package ma.dental_ops.ui.view;
+
+import ma.dental_ops.dto.PatientSecretariatDTO;
+import ma.dental_ops.dto.RendezVousDTO;
+import ma.dental_ops.dto.RendezVousDuJour;
+import ma.dental_ops.dto.ResponseDTO;
+import ma.dental_ops.service.implementation.RendezVousServiceImpl;
+import ma.dental_ops.ui.controller.RendezVousController;
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.function.Function;
 
+/** US-05 : agenda d'une journée, planification sans chevauchement, déplacement, confirmation, annulation. */
 public class RendezVousView extends JFrame {
+    private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-    private JTextField txtPatient;
-    private JTextField txtDate;
-    private JTextField txtHeure;
-    private JTextField txtMotif;
+    private final RendezVousController controller;
+    private static final DateTimeFormatter FORMAT_JOUR =
+            DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", java.util.Locale.FRANCE);
 
-    private JComboBox<String> cmbStatut;
-    private JTable table;
-    private DefaultTableModel model;
+    private final JTextField champDate = Charte.champ(new JTextField(9));
+    private final JLabel libelleJour = new JLabel();
+    private final JLabel compteur = new JLabel(" ");
+    private final DefaultTableModel model = new DefaultTableModel(
+            new Object[]{"N° RDV", "Début", "Fin", "Patient", "Statut"}, 0) {
+        @Override public boolean isCellEditable(int row, int column) { return false; }
+    };
+    private final JTable table = new JTable(model);
+    private LocalDate jour = LocalDate.now();
 
-    public RendezVousView() {
-        setTitle("DentalSoft - Gestion des rendez-vous");
-        setSize(950, 650);
+    public RendezVousView(RendezVousController controller) {
+        this.controller = controller;
+        setTitle("DentalSoft - Rendez-vous");
+        setSize(1140, 660);
+        setMinimumSize(new Dimension(1100, 560));
         setLocationRelativeTo(null);
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-
-        initialiserInterface();
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        construire();
+        charger();
     }
 
-    private void initialiserInterface() {
+    private void construire() {
+        // --- En-tête : titre + bouton principal (maquette E-08) ---
+        JButton nouveau = Charte.boutonPrincipal("Nouveau rendez-vous", IconeCharte.Type.PLUS);
+        nouveau.addActionListener(e -> planifier());
+        JPanel zone = ElementsVue.zoneTravail(Charte.enTete(IconeCharte.Type.CALENDRIER, "Rendez-vous",
+                "Agenda du jour · créneaux de " + RendezVousServiceImpl.DUREE_MINUTES
+                        + " min, sans chevauchement", nouveau));
 
-        Color bleu = new Color(15, 30, 55);
-        Color fond = new Color(245, 247, 250);
+        // --- Navigation par jour ---
+        JButton veille = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_GAUCHE);
+        JButton lendemain = Charte.boutonSecondaire("", IconeCharte.Type.CHEVRON_DROITE);
+        JButton aujourdhui = Charte.boutonSecondaire("Aujourd'hui", null);
+        JButton afficher = Charte.boutonSecondaire("Afficher", null);
+        veille.setToolTipText("Jour précédent");
+        lendemain.setToolTipText("Jour suivant");
+        veille.addActionListener(e -> { jour = jour.minusDays(1); charger(); });
+        lendemain.addActionListener(e -> { jour = jour.plusDays(1); charger(); });
+        aujourdhui.addActionListener(e -> { jour = LocalDate.now(); charger(); });
+        afficher.addActionListener(e -> lireDateEtCharger());
+        champDate.addActionListener(e -> lireDateEtCharger());
+        champDate.setToolTipText("jj/mm/aaaa");
+        libelleJour.setFont(Charte.TITRE_CARTE);
+        libelleJour.setForeground(Charte.PETROLE);
+        compteur.setFont(Charte.TEXTE_NORMAL);
+        compteur.setForeground(Charte.TEXTE_SECONDAIRE);
 
-        JPanel principal = new JPanel(new BorderLayout(15, 15));
-        principal.setBackground(fond);
-        principal.setBorder(BorderFactory.createEmptyBorder(25, 25, 25, 25));
+        JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        navigation.setOpaque(false);
+        navigation.add(veille);
+        navigation.add(libelleJour);
+        navigation.add(lendemain);
+        navigation.add(Box.createHorizontalStrut(12));
+        navigation.add(aujourdhui);
+        navigation.add(Box.createHorizontalStrut(12));
+        navigation.add(Charte.libelle("Aller au"));
+        navigation.add(champDate);
+        navigation.add(afficher);
 
-        JLabel titre = new JLabel("Gestion des rendez-vous");
-        titre.setFont(new Font("Arial", Font.BOLD, 25));
-        titre.setForeground(bleu);
+        // --- Agenda du jour ---
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        JComponent agenda = ElementsVue.tableau(table);
+        ElementsVue.badgeStatut(table, 4);
+        table.getColumnModel().getColumn(0).setMaxWidth(80);
+        table.getColumnModel().getColumn(1).setMaxWidth(90);
+        table.getColumnModel().getColumn(2).setMaxWidth(90);
+        table.getColumnModel().getColumn(4).setPreferredWidth(140);
+        table.getColumnModel().getColumn(4).setMaxWidth(170);
+        JPanel centre = new JPanel(new BorderLayout(0, 12));
+        centre.setOpaque(false);
+        centre.add(navigation, BorderLayout.NORTH);
+        centre.add(agenda, BorderLayout.CENTER);
+        zone.add(centre, BorderLayout.CENTER);
 
-        JLabel description = new JLabel(
-                "Planifier et suivre les rendez-vous du cabinet"
-        );
-
-        JPanel entete = new JPanel(new GridLayout(2, 1, 5, 5));
-        entete.setBackground(fond);
-        entete.add(titre);
-        entete.add(description);
-
-        principal.add(entete, BorderLayout.NORTH);
-
-        // FORMULAIRE
-        JPanel formulaire = new JPanel(new GridLayout(4, 2, 12, 12));
-        formulaire.setBackground(Color.WHITE);
-        formulaire.setBorder(BorderFactory.createTitledBorder(
-                "Informations du rendez-vous"
-        ));
-
-        txtPatient = new JTextField();
-        txtDate = new JTextField();
-        txtHeure = new JTextField();
-        txtMotif = new JTextField();
-
-        cmbStatut = new JComboBox<>(new String[]{
-                "EN_ATTENTE",
-                "CONFIRME",
-                "TERMINE",
-                "ANNULE"
-        });
-
-        formulaire.add(new JLabel("Nom du patient :"));
-        formulaire.add(txtPatient);
-
-        formulaire.add(new JLabel("Date (AAAA-MM-JJ) :"));
-        formulaire.add(txtDate);
-
-        formulaire.add(new JLabel("Heure (HH:MM) :"));
-        formulaire.add(txtHeure);
-
-        formulaire.add(new JLabel("Motif :"));
-        formulaire.add(txtMotif);
-
-        // TABLEAU
-        String[] colonnes = {
-                "ID", "Patient", "Date", "Heure", "Motif", "Statut"
-        };
-
-        model = new DefaultTableModel(colonnes, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
+        // --- Actions sur le RDV sélectionné + légende ---
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        actions.setOpaque(false);
+        JButton deplacer = Charte.boutonSecondaire("Déplacer", null);
+        JButton confirmer = Charte.boutonSecondaire("Confirmer", null);
+        JButton annuler = Charte.boutonDanger("Annuler le RDV", null);
+        deplacer.addActionListener(e -> deplacer());
+        confirmer.addActionListener(e -> agirSurSelection(controller::confirmer));
+        annuler.addActionListener(e -> {
+            if (JOptionPane.showConfirmDialog(this, "Annuler ce rendez-vous ?", "Confirmation",
+                    JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                agirSurSelection(controller::annuler);
             }
-        };
+        });
+        actions.add(Charte.libelle("Rendez-vous sélectionné :"));
+        actions.add(deplacer);
+        actions.add(confirmer);
+        actions.add(annuler);
 
-        table = new JTable(model);
-        table.setRowHeight(30);
-        table.getTableHeader().setBackground(bleu);
-        table.getTableHeader().setForeground(Color.WHITE);
-
-        JScrollPane scroll = new JScrollPane(table);
-
-        // BOUTONS
-        JButton btnAjouter = new JButton("Ajouter");
-        JButton btnModifier = new JButton("Modifier");
-        JButton btnSupprimer = new JButton("Supprimer");
-        JButton btnVider = new JButton("Vider");
-
-        styliser(btnAjouter, new Color(37, 99, 235));
-        styliser(btnModifier, new Color(20, 130, 90));
-        styliser(btnSupprimer, new Color(190, 50, 50));
-        styliser(btnVider, bleu);
-
-        btnAjouter.addActionListener(e -> ajouterRendezVous());
-        btnModifier.addActionListener(e -> modifierRendezVous());
-        btnSupprimer.addActionListener(e -> supprimerRendezVous());
-        btnVider.addActionListener(e -> vider());
-
-        JPanel boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        boutons.setBackground(fond);
-
-        boutons.add(btnAjouter);
-        boutons.add(btnModifier);
-        boutons.add(btnSupprimer);
-        boutons.add(btnVider);
-
-        JPanel milieu = new JPanel(new BorderLayout(15, 15));
-        milieu.setBackground(fond);
-        milieu.add(formulaire, BorderLayout.NORTH);
-        milieu.add(scroll, BorderLayout.CENTER);
+        JPanel legende = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        legende.setOpaque(false);
+        legende.add(compteur);
+        legende.add(pastille("Planifié", Charte.BLEU));
+        legende.add(pastille("Confirmé", Charte.VERT));
+        legende.add(pastille("Annulé / absent", Charte.ROUGE));
 
         JPanel bas = new JPanel(new BorderLayout());
-        bas.setBackground(fond);
-        bas.add(new JLabel("Liste des rendez-vous"), BorderLayout.WEST);
-        bas.add(boutons, BorderLayout.EAST);
+        bas.setOpaque(false);
+        bas.add(actions, BorderLayout.WEST);
+        bas.add(legende, BorderLayout.EAST);
+        zone.add(bas, BorderLayout.SOUTH);
 
-        principal.add(milieu, BorderLayout.CENTER);
-        principal.add(bas, BorderLayout.SOUTH);
-
-        setContentPane(principal);
+        setContentPane(zone);
     }
 
-    private void styliser(JButton bouton, Color couleur) {
-        bouton.setBackground(couleur);
-        bouton.setForeground(Color.WHITE);
-        bouton.setFont(new Font("Arial", Font.BOLD, 12));
-        bouton.setFocusPainted(false);
-        bouton.setCursor(new Cursor(Cursor.HAND_CURSOR));
+    /** Élément de légende : rond coloré + libellé. */
+    private static JLabel pastille(String texte, Color couleur) {
+        JLabel l = new JLabel(String.format("<html><span style='color:#%06X'>&#9679;</span>&nbsp;%s</html>",
+                couleur.getRGB() & 0xFFFFFF, texte));
+        l.setFont(Charte.TEXTE_NORMAL);
+        l.setForeground(Charte.TEXTE);
+        return l;
     }
 
-    private void ajouterRendezVous() {
-
-        String patient = txtPatient.getText().trim();
-        String date = txtDate.getText().trim();
-        String heure = txtHeure.getText().trim();
-
-        if (patient.isEmpty() || date.isEmpty() || heure.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    "Veuillez remplir le patient, la date et l'heure.");
-            return;
+    private void lireDateEtCharger() {
+        try {
+            jour = LocalDate.parse(champDate.getText().trim(), FORMAT_DATE);
+            charger();
+        } catch (DateTimeParseException ex) {
+            JOptionPane.showMessageDialog(this, "Date invalide. Format attendu : jj/mm/aaaa");
         }
+    }
 
-        model.addRow(new Object[]{
-                model.getRowCount() + 1,
-                patient,
-                date,
-                heure,
-                txtMotif.getText(),
-                cmbStatut.getSelectedItem()
+    private void charger() {
+        champDate.setText(jour.format(FORMAT_DATE));
+        String texteJour = jour.format(FORMAT_JOUR);
+        libelleJour.setText(Character.toUpperCase(texteJour.charAt(0)) + texteJour.substring(1)
+                + (jour.equals(LocalDate.now()) ? "  (aujourd'hui)" : ""));
+        try {
+            model.setRowCount(0);
+            List<RendezVousDuJour> agenda = controller.agenda(jour);
+            for (RendezVousDuJour rdv : agenda) {
+                model.addRow(new Object[]{rdv.rendezVousId(), rdv.heure(),
+                        rdv.heure().plusMinutes(RendezVousServiceImpl.DUREE_MINUTES),
+                        rdv.prenom() + " " + rdv.nom(), rdv.statut()});
+            }
+            compteur.setText(agenda.size() + " rendez-vous");
+        } catch (RuntimeException ex) {
+            erreur(ex);
+        }
+    }
+
+    // --- Nouveau RDV : choix du patient puis du créneau ---
+    private void planifier() {
+        JTextField champRecherche = Charte.champ(new JTextField(24));
+        JPanel saisie = new JPanel(new BorderLayout(0, 6));
+        saisie.setOpaque(false);
+        saisie.add(Charte.libelle("Nom ou téléphone"), BorderLayout.NORTH);
+        saisie.add(champRecherche, BorderLayout.CENTER);
+        if (!ElementsVue.saisir(this, IconeCharte.Type.RECHERCHE, "Rechercher le patient",
+                "Le patient qui prend le rendez-vous", saisie, "Rechercher", () -> true)) return;
+        String terme = champRecherche.getText();
+        try {
+            java.util.List<PatientSecretariatDTO> patients = controller.rechercherPatientsActifs(terme);
+            if (patients.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Aucun patient actif trouvé pour « " + terme + " ».");
+                return;
+            }
+            JComboBox<PatientItem> choixPatient = new JComboBox<>();
+            patients.forEach(p -> choixPatient.addItem(new PatientItem(p)));
+
+            Creneau creneau = demanderCreneau("Nouveau rendez-vous", choixPatient);
+            if (creneau == null) return;
+
+            PatientItem patient = (PatientItem) choixPatient.getSelectedItem();
+            if (afficher(controller.planifier(patient.patient().getId(), creneau.date(), creneau.heure()))) {
+                jour = creneau.date();
+                charger();
+            }
+        } catch (RuntimeException ex) {
+            erreur(ex);
+        }
+    }
+
+    private void deplacer() {
+        Long id = idSelectionne();
+        if (id == null) return;
+        Creneau creneau = demanderCreneau("Déplacer le rendez-vous n° " + id, null);
+        if (creneau == null) return;
+        try {
+            if (afficher(controller.deplacer(id, creneau.date(), creneau.heure()))) {
+                jour = creneau.date();
+                charger();
+            }
+        } catch (RuntimeException ex) {
+            erreur(ex);
+        }
+    }
+
+    private void agirSurSelection(Function<Long, ResponseDTO<RendezVousDTO>> action) {
+        Long id = idSelectionne();
+        if (id == null) return;
+        try {
+            if (afficher(action.apply(id))) {
+                charger();
+            }
+        } catch (RuntimeException ex) {
+            erreur(ex);
+        }
+    }
+
+    /** Demande une date et une heure (créneaux de 30 min) ; renvoie null si annulé. */
+    private Creneau demanderCreneau(String titre, JComboBox<?> champPatient) {
+        JTextField date = Charte.champ(new JTextField(jour.format(FORMAT_DATE), 10));
+        JComboBox<LocalTime> heure = new JComboBox<>();
+        if (champPatient != null) Charte.liste(champPatient);
+        for (LocalTime h = RendezVousServiceImpl.OUVERTURE; !h.isAfter(RendezVousServiceImpl.DERNIER_CRENEAU);
+             h = h.plusMinutes(RendezVousServiceImpl.DUREE_MINUTES)) {
+            heure.addItem(h);
+        }
+        Charte.liste(heure);
+
+        JPanel panel = new JPanel(new GridLayout(0, 2, 10, 8));
+        panel.setOpaque(false);
+        if (champPatient != null) {
+            panel.add(Charte.libelle("Patient"));
+            panel.add(champPatient);
+        }
+        panel.add(Charte.libelle("Date (jj/mm/aaaa)"));
+        panel.add(date);
+        panel.add(Charte.libelle("Heure de début"));
+        panel.add(heure);
+
+        JLabel erreurDate = Charte.erreur();
+        JPanel contenu = new JPanel(new BorderLayout(0, 6));
+        contenu.setOpaque(false);
+        contenu.add(panel, BorderLayout.CENTER);
+        contenu.add(erreurDate, BorderLayout.SOUTH);
+
+        LocalDate[] choisie = new LocalDate[1];
+        boolean valide = ElementsVue.saisir(this, IconeCharte.Type.CALENDRIER, titre,
+                "Créneaux de " + RendezVousServiceImpl.DUREE_MINUTES + " min", contenu, "Enregistrer", () -> {
+            try {
+                choisie[0] = LocalDate.parse(date.getText().trim(), FORMAT_DATE);
+                return true;
+            } catch (DateTimeParseException ex) {
+                erreurDate.setText("Date invalide. Format attendu : jj/mm/aaaa");
+                return false;
+            }
         });
-
-        vider();
+        return valide ? new Creneau(choisie[0], (LocalTime) heure.getSelectedItem()) : null;
     }
 
-    private void modifierRendezVous() {
-
-        int ligne = table.getSelectedRow();
-
-        if (ligne == -1) {
-            JOptionPane.showMessageDialog(this,
-                    "Sélectionnez un rendez-vous.");
-            return;
+    private Long idSelectionne() {
+        int row = table.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Veuillez sélectionner un rendez-vous.");
+            return null;
         }
-
-        model.setValueAt(txtPatient.getText(), ligne, 1);
-        model.setValueAt(txtDate.getText(), ligne, 2);
-        model.setValueAt(txtHeure.getText(), ligne, 3);
-        model.setValueAt(txtMotif.getText(), ligne, 4);
-        model.setValueAt(cmbStatut.getSelectedItem(), ligne, 5);
-
-        JOptionPane.showMessageDialog(this,
-                "Rendez-vous modifié.");
+        return ((Number) model.getValueAt(table.convertRowIndexToModel(row), 0)).longValue();
     }
 
-    private void supprimerRendezVous() {
+    /** Affiche le message de la réponse du service ; renvoie true en cas de succès. */
+    private boolean afficher(ResponseDTO<?> reponse) {
+        JOptionPane.showMessageDialog(this, reponse.message(),
+                reponse.succes() ? "Succès" : "Échec",
+                reponse.succes() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
+        return reponse.succes();
+    }
 
-        int ligne = table.getSelectedRow();
+    private void erreur(RuntimeException ex) {
+        JOptionPane.showMessageDialog(this, ex.getMessage(), "Erreur", JOptionPane.ERROR_MESSAGE);
+    }
 
-        if (ligne == -1) {
-            JOptionPane.showMessageDialog(this,
-                    "Sélectionnez un rendez-vous.");
-            return;
+    private record Creneau(LocalDate date, LocalTime heure) { }
+
+    private record PatientItem(PatientSecretariatDTO patient) {
+        @Override public String toString() {
+            String tel = patient.getTelephone() == null ? "" : " - " + patient.getTelephone();
+            return patient.getPrenom() + " " + patient.getNom() + tel;
         }
-
-        model.removeRow(ligne);
-    }
-
-    private void vider() {
-        txtPatient.setText("");
-        txtDate.setText("");
-        txtHeure.setText("");
-        txtMotif.setText("");
-        cmbStatut.setSelectedIndex(0);
     }
 }

@@ -1,436 +1,228 @@
-
 package ma.dental_ops.ui.view;
 
-import ma.dental_ops.config.DataSource;
-import ma.dental_ops.service.implementation.ChargeServiceImpl;
-import ma.dental_ops.service.implementation.DashboardServiceImpl;
+import ma.dental_ops.domain.Utilisateur;
+import ma.dental_ops.ui.controller.ActeController;
+import ma.dental_ops.ui.controller.OrdonnanceController;
+import ma.dental_ops.ui.controller.CertificatMedicalController;
+import ma.dental_ops.common.enums.Droit;
+import ma.dental_ops.common.security.Session;
+import ma.dental_ops.config.ApplicationContext;
+import ma.dental_ops.service.api.CaisseService;
+import ma.dental_ops.service.api.ChargeService;
+import ma.dental_ops.service.api.ConsultationService;
+import ma.dental_ops.service.api.FacturationService;
+import ma.dental_ops.service.api.FileAttenteService;
+import ma.dental_ops.service.api.PatientService;
+import ma.dental_ops.service.api.RendezVousService;
+import ma.dental_ops.service.api.UtilisateurService;
+import ma.dental_ops.ui.controller.CaisseController;
 import ma.dental_ops.ui.controller.ChargeController;
 import ma.dental_ops.ui.controller.DashboardController;
+import ma.dental_ops.ui.controller.AgendaController;
+import ma.dental_ops.ui.controller.GestionComptesController;
+import ma.dental_ops.ui.view.agenda.AgendaView;
+import ma.dental_ops.ui.view.comptes.ComptesView;
+import ma.dental_ops.ui.controller.PatientController;
+import ma.dental_ops.ui.controller.RendezVousController;
+import ma.dental_ops.ui.controller.UtilisateurController;
 
 import javax.swing.*;
 import java.awt.*;
-import java.sql.Connection;
 
 public class MainView extends JFrame {
 
-    private final Color SIDEBAR = new Color(15, 30, 55);
-    private final Color ACTIVE = new Color(37, 99, 235);
-    private final Color BACKGROUND = new Color(245, 247, 250);
-
-    private JButton boutonActif;
+    private Utilisateur utilisateurConnecte;
+    private final Runnable onLogout;
+    private final ApplicationContext context;
 
     public MainView() {
-        setTitle("DentalSoft - Gestion du cabinet dentaire");
-        setSize(1100, 700);
-        setMinimumSize(new Dimension(900, 600));
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        this(null, null);
+    }
+
+    public MainView(Utilisateur utilisateurConnecte) {
+        this(utilisateurConnecte, null);
+    }
+
+    public MainView(Utilisateur utilisateurConnecte, Runnable onLogout) {
+        this.utilisateurConnecte = utilisateurConnecte;
+        this.onLogout = onLogout;
+        this.context = ApplicationContext.getInstance();
+        setTitle("DentalSoft - Menu principal");
+        setSize(600, 780);
+        setDefaultCloseOperation(onLogout != null ? JFrame.DISPOSE_ON_CLOSE : JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
         initialiserInterface();
     }
 
     private void initialiserInterface() {
+        JPanel principal = new JPanel(new BorderLayout(20, 20));
+        principal.setBackground(Color.WHITE);
+        principal.setBorder(BorderFactory.createEmptyBorder(40, 40, 40, 40));
 
-        JPanel principal = new JPanel(new BorderLayout());
-        principal.setBackground(BACKGROUND);
+        JLabel titre = new JLabel("Bienvenue dans DentalSoft", SwingConstants.CENTER);
+        titre.setFont(new Font("Arial", Font.BOLD, 26));
+        titre.setForeground(new Color(7, 23, 57));
 
-        // ================= SIDEBAR =================
-
-        JPanel sidebar = new JPanel();
-        sidebar.setPreferredSize(new Dimension(250, 700));
-        sidebar.setBackground(SIDEBAR);
-        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
-
-        // LOGO
-        JPanel logoPanel = new JPanel(new GridLayout(2, 1, 0, 5));
-        logoPanel.setBackground(SIDEBAR);
-        logoPanel.setBorder(
-                BorderFactory.createEmptyBorder(30, 15, 35, 15)
-        );
-
-        JLabel logo = new JLabel("  DentalSoft");
-        logo.setFont(new Font("Arial", Font.BOLD, 25));
-        logo.setForeground(Color.WHITE);
-
-        JLabel sousLogo = new JLabel(
-                "  Gestion du cabinet dentaire"
-        );
-        sousLogo.setFont(new Font("Arial", Font.PLAIN, 11));
-        sousLogo.setForeground(new Color(170, 185, 205));
-
-        logoPanel.add(logo);
-        logoPanel.add(sousLogo);
-
-        sidebar.add(logoPanel);
-
-        // MENU PRINCIPAL
-        JLabel menuTitre = new JLabel("  MENU PRINCIPAL");
-        menuTitre.setFont(new Font("Arial", Font.BOLD, 11));
-        menuTitre.setForeground(new Color(140, 155, 180));
-        menuTitre.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        sidebar.add(menuTitre);
-        sidebar.add(Box.createVerticalStrut(15));
-
-        // BOUTONS
-        JButton btnDashboard =
-                creerBouton("▦   Tableau de bord");
-
-        JButton btnPatients =
-                creerBouton("♙   Gestion des patients");
-
-        JButton btnRendezVous =
-                creerBouton("▣   Rendez-vous");
-
-        JButton btnCharges =
-                creerBouton("▤   Gestion des charges");
-
-        JButton btnAntecedents =
-                creerBouton("✚   Antécédents médicaux");
-
-        JButton btnPaiement =
-                creerBouton("€   Paiements");
-
-        JButton btnRapports =
-                creerBouton("▤   Rapports");
-
-        // AJOUT DES BOUTONS
-        ajouterBouton(sidebar, btnDashboard);
-        ajouterBouton(sidebar, btnPatients);
-        ajouterBouton(sidebar, btnRendezVous);
-        ajouterBouton(sidebar, btnCharges);
-        ajouterBouton(sidebar, btnAntecedents);
-        ajouterBouton(sidebar, btnPaiement);
-        ajouterBouton(sidebar, btnRapports);
-
-        sidebar.add(Box.createVerticalGlue());
-
-        // DÉCONNEXION
-        JButton btnDeconnexion =
-                creerBouton("↪   Déconnexion");
-
-        btnDeconnexion.setForeground(
-                new Color(255, 150, 150)
-        );
-
-        sidebar.add(btnDeconnexion);
-        sidebar.add(Box.createVerticalStrut(25));
-
-        // ================= CONTENU CENTRAL =================
-
-        JPanel contenu = new JPanel(new BorderLayout());
-        contenu.setBackground(BACKGROUND);
-        contenu.setBorder(
-                BorderFactory.createEmptyBorder(35, 40, 35, 40)
-        );
-
-        JLabel titre =
-                new JLabel("Bienvenue dans DentalSoft");
-
-        titre.setFont(new Font("Arial", Font.BOLD, 27));
-        titre.setForeground(SIDEBAR);
-
-        JLabel description = new JLabel(
-                "Votre espace de gestion du cabinet dentaire"
-        );
-
-        description.setFont(
-                new Font("Arial", Font.PLAIN, 15)
-        );
-
-        description.setForeground(
-                new Color(110, 120, 135)
-        );
+        JLabel sousTitre = new JLabel("Gestion du cabinet dentaire", SwingConstants.CENTER);
+        sousTitre.setFont(new Font("Arial", Font.PLAIN, 16));
 
         JPanel entete = new JPanel(new GridLayout(2, 1, 5, 5));
-        entete.setBackground(BACKGROUND);
+        entete.setBackground(Color.WHITE);
         entete.add(titre);
-        entete.add(description);
+        entete.add(sousTitre);
 
-        // CARTES D'ACCUEIL
-        JPanel cartes = new JPanel(
-                new GridLayout(2, 2, 20, 20)
-        );
+        // Les menus suivent les droits du rôle connecté (§1.4). Masquer un
+        // menu ne suffit pas : chaque service vérifie aussi le droit (BNF-01).
+        Session session = Session.getInstance();
+        boolean dashboard = session.peut(Droit.CONSULTER_TABLEAU_BORD);
+        boolean charges = session.peut(Droit.GERER_CHARGES);
+        boolean consultations = session.peut(Droit.GERER_CONSULTATIONS);
+        boolean finances = session.peut(Droit.CONSULTER_FINANCES);
+        boolean fileAttente = session.peut(Droit.GERER_AGENDA);
+        boolean patients = session.peut(Droit.GERER_PATIENTS);
+        boolean profil = utilisateurConnecte != null && session.peut(Droit.GERER_PROFIL);
+        boolean rendezVous = session.peut(Droit.GERER_AGENDA);
+        boolean caisse = session.peut(Droit.CONSULTER_FINANCES);
+        JPanel boutons = new JPanel(new GridLayout(0, 1, 10, 10));
+        boutons.setBackground(Color.WHITE);
 
-        cartes.setBackground(BACKGROUND);
-
-        cartes.add(creerCarte(
-                "PATIENTS",
-                "Gérer les dossiers des patients"
-        ));
-
-        cartes.add(creerCarte(
-                "RENDEZ-VOUS",
-                "Organiser les consultations"
-        ));
-
-        cartes.add(creerCarte(
-                "CHARGES",
-                "Gérer les dépenses du cabinet"
-        ));
-
-        cartes.add(creerCarte(
-                "RAPPORTS",
-                "Consulter les recettes et les charges"
-        ));
-
-        contenu.add(entete, BorderLayout.NORTH);
-        contenu.add(cartes, BorderLayout.CENTER);
-
-        principal.add(sidebar, BorderLayout.WEST);
-        principal.add(contenu, BorderLayout.CENTER);
-
-        add(principal);
-
-        // ================= NAVIGATION =================
-
-        btnDashboard.addActionListener(e -> {
-            activerBouton(btnDashboard);
-            ouvrirDashboard();
-        });
-
-        btnPatients.addActionListener(e -> {
-            activerBouton(btnPatients);
-            ouvrirPatients();
-        });
-
-        btnRendezVous.addActionListener(e -> {
-            activerBouton(btnRendezVous);
-            ouvrirRendezVous();
-        });
-
-        btnCharges.addActionListener(e -> {
-            activerBouton(btnCharges);
-            ouvrirCharges();
-        });
-
-        btnAntecedents.addActionListener(e -> {
-            activerBouton(btnAntecedents);
-            ouvrirAntecedents();
-        });
-
-        btnPaiement.addActionListener(e -> {
-            activerBouton(btnPaiement);
-            ouvrirPaiement();
-        });
-
-        btnRapports.addActionListener(e -> {
-            activerBouton(btnRapports);
-            ouvrirRapports();
-        });
-
-        btnDeconnexion.addActionListener(e -> {
-
-            int choix = JOptionPane.showConfirmDialog(
-                    this,
-                    "Voulez-vous vraiment quitter DentalSoft ?",
-                    "Déconnexion",
-                    JOptionPane.YES_NO_OPTION
-            );
-
-            if (choix == JOptionPane.YES_OPTION) {
+        if (dashboard) {
+            JButton btnDashboard = new JButton("Tableau de bord d'activité");
+            styliserBouton(btnDashboard);
+            btnDashboard.addActionListener(e -> ouvrirDashboard());
+            boutons.add(btnDashboard);
+        }
+        if (finances) {
+            JButton bouton = new JButton("Facturation");
+            styliserBouton(bouton);
+            bouton.addActionListener(e -> new FactureView(
+                    context.getBean(FacturationService.class)).setVisible(true));
+            boutons.add(bouton);
+        }
+        if (consultations) {
+            JButton bouton = new JButton("Consultations médicales");
+            styliserBouton(bouton);
+            bouton.addActionListener(e -> new ConsultationView(
+                    context.getBean(ConsultationService.class)).setVisible(true));
+            boutons.add(bouton);
+        }
+        if (charges) {
+            JButton btnCharges = new JButton("Gestion des charges");
+            styliserBouton(btnCharges);
+            btnCharges.addActionListener(e -> ouvrirCharges());
+            boutons.add(btnCharges);
+        }
+        if (fileAttente) {
+            JButton btnFileAttente = new JButton("File d'attente du jour");
+            styliserBouton(btnFileAttente);
+            btnFileAttente.addActionListener(e -> ouvrirFileAttente());
+            boutons.add(btnFileAttente);
+        }
+        if (patients) {
+            JButton btnPatients = new JButton("Gestion des patients");
+            styliserBouton(btnPatients);
+            btnPatients.addActionListener(e -> new PatientListView(
+                    new PatientController(context.getBean(PatientService.class), context.getBean(UtilisateurService.class)),
+                    new CaisseController(context.getBean(CaisseService.class)))
+                    .setVisible(true));
+            boutons.add(btnPatients);
+        }
+        if (rendezVous) {
+            JButton btnRendezVous = new JButton("Rendez-vous");
+            styliserBouton(btnRendezVous);
+            btnRendezVous.addActionListener(e -> new RendezVousView(new RendezVousController(
+                    context.getBean(RendezVousService.class), context.getBean(PatientService.class)))
+                    .setVisible(true));
+            boutons.add(btnRendezVous);
+            JButton btnAgenda = new JButton("Agenda et indisponibilités");
+            styliserBouton(btnAgenda);
+            btnAgenda.addActionListener(e -> new AgendaView(context.getBean(AgendaController.class)).setVisible(true));
+            boutons.add(btnAgenda);
+        }
+        if (caisse) {
+            JButton btnCaisse = new JButton("Caisse");
+            styliserBouton(btnCaisse);
+            btnCaisse.addActionListener(e -> new CaisseView(new CaisseController(
+                    context.getBean(CaisseService.class), context.getBean(PatientService.class)),
+                    () -> new FactureView(context.getBean(FacturationService.class)).setVisible(true))
+                    .setVisible(true));
+            boutons.add(btnCaisse);
+        }
+        if (profil) {
+            JButton btnProfil = new JButton("Mon profil");
+            styliserBouton(btnProfil);
+            btnProfil.addActionListener(e -> new MonProfilView(this, this.utilisateurConnecte,
+                    context.getBean(UtilisateurController.class), p -> this.utilisateurConnecte = p).setVisible(true));
+            boutons.add(btnProfil);
+        }
+        if (session.peut(Droit.GERER_REFERENTIELS)) {
+            JButton bouton = new JButton("Référentiel des actes");
+            styliserBouton(bouton);
+            bouton.addActionListener(e -> new ActeView(context.getBean(ActeController.class)).setVisible(true));
+            boutons.add(bouton);
+        }
+        if (session.peut(Droit.GERER_DOCUMENTS_MEDICAUX)) {
+            JButton ordonnances = new JButton("Ordonnances");
+            styliserBouton(ordonnances);
+            ordonnances.addActionListener(e -> new OrdonnanceView(context.getBean(OrdonnanceController.class)).setVisible(true));
+            boutons.add(ordonnances);
+            JButton certificats = new JButton("Certificats médicaux");
+            styliserBouton(certificats);
+            certificats.addActionListener(e -> new CertificatMedicalView(context.getBean(CertificatMedicalController.class)).setVisible(true));
+            boutons.add(certificats);
+        }
+        if (session.peut(Droit.GERER_UTILISATEURS)) {
+            JButton comptes = new JButton("Comptes et paramètres du cabinet");
+            styliserBouton(comptes);
+            comptes.addActionListener(e -> new ComptesView(context.getBean(GestionComptesController.class)).setVisible(true));
+            boutons.add(comptes);
+        }
+        if (onLogout != null) {
+            JButton btnLogout = new JButton("Se déconnecter");
+            styliserBouton(btnLogout);
+            btnLogout.addActionListener(e -> {
                 dispose();
-            }
-        });
-
-        activerBouton(btnDashboard);
-    }
-
-    // ================= MÉTHODES GRAPHIQUES =================
-
-    private void ajouterBouton(
-            JPanel sidebar,
-            JButton bouton
-    ) {
-        bouton.setAlignmentX(Component.LEFT_ALIGNMENT);
-        sidebar.add(bouton);
-        sidebar.add(Box.createVerticalStrut(8));
-    }
-
-    private JButton creerBouton(String texte) {
-
-        JButton bouton = new JButton(texte);
-
-        bouton.setFont(new Font("Arial", Font.BOLD, 13));
-        bouton.setForeground(new Color(210, 220, 235));
-        bouton.setBackground(SIDEBAR);
-
-        bouton.setHorizontalAlignment(SwingConstants.LEFT);
-
-        bouton.setBorder(
-                BorderFactory.createEmptyBorder(
-                        15, 20, 15, 10
-                )
-        );
-
-        bouton.setMaximumSize(new Dimension(250, 52));
-        bouton.setPreferredSize(new Dimension(250, 52));
-
-        bouton.setFocusPainted(false);
-        bouton.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        bouton.setOpaque(true);
-
-        return bouton;
-    }
-
-    private JPanel creerCarte(
-            String titre,
-            String description
-    ) {
-
-        JPanel carte = new JPanel();
-        carte.setLayout(
-                new BoxLayout(carte, BoxLayout.Y_AXIS)
-        );
-
-        carte.setBackground(Color.WHITE);
-
-        carte.setBorder(
-                BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(
-                                new Color(225, 230, 238)
-                        ),
-                        BorderFactory.createEmptyBorder(
-                                25, 25, 25, 25
-                        )
-                )
-        );
-
-        JLabel titreLabel = new JLabel(titre);
-        titreLabel.setFont(
-                new Font("Arial", Font.BOLD, 16)
-        );
-        titreLabel.setForeground(ACTIVE);
-
-        JLabel descriptionLabel = new JLabel(description);
-        descriptionLabel.setFont(
-                new Font("Arial", Font.PLAIN, 13)
-        );
-        descriptionLabel.setForeground(Color.GRAY);
-
-        carte.add(titreLabel);
-        carte.add(Box.createVerticalStrut(12));
-        carte.add(descriptionLabel);
-
-        return carte;
-    }
-
-    private void activerBouton(JButton bouton) {
-
-        if (boutonActif != null) {
-            boutonActif.setBackground(SIDEBAR);
-            boutonActif.setForeground(
-                    new Color(210, 220, 235)
-            );
+                onLogout.run();
+            });
+            boutons.add(btnLogout);
         }
 
-        boutonActif = bouton;
-        bouton.setBackground(ACTIVE);
+        principal.add(entete, BorderLayout.NORTH);
+        principal.add(new JScrollPane(boutons), BorderLayout.CENTER);
+        add(principal);
+    }
+
+    private void styliserBouton(JButton bouton) {
+        bouton.setFont(new Font("Arial", Font.BOLD, 16));
+        bouton.setBackground(new Color(20, 83, 45));
         bouton.setForeground(Color.WHITE);
+        bouton.setFocusPainted(false);
+        bouton.setPreferredSize(new Dimension(300, 60));
     }
 
-    // ================= CONNEXION =================
-
-    private Connection obtenirConnexion() throws Exception {
-        return DataSource.getInstance().getConnection();
+    private void ouvrirFileAttente() {
+        JFrame fenetre = new JFrame("DentalSoft - Arrivées et file d'attente");
+        fenetre.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        fenetre.setContentPane(creerFileAttente());
+        fenetre.setSize(800, 540);
+        fenetre.setLocationRelativeTo(this);
+        fenetre.setVisible(true);
     }
 
-    // ================= OUVERTURE DES VUES =================
+    private FileAttenteView creerFileAttente() {
+        return new FileAttenteView(context.getBean(FileAttenteService.class));
+    }
 
     private void ouvrirDashboard() {
-        try {
-            DashboardController controller =
-                    new DashboardController(
-                            new DashboardServiceImpl()
-                    );
-
-            DashboardView view = new DashboardView(controller);
-
-            view.setLocationRelativeTo(null);
-            view.setVisible(true);
-
-        } catch (Exception e) {
-            afficherErreur(e);
-        }
-    }
-
-    private void ouvrirPatients() {
-        try {
-            PatientView view = new PatientView();
-            view.setVisible(true);
-
-        } catch (Exception e) {
-            afficherErreur(e);
-        }
-    }
-
-    private void ouvrirRendezVous() {
-        try {
-            RendezVousView view = new RendezVousView();
-            view.setVisible(true);
-
-        } catch (Exception e) {
-            afficherErreur(e);
-        }
+        DashboardController controller = context.getBean(DashboardController.class);
+        DashboardView view = new DashboardView(controller, this::creerFileAttente);
+        view.setVisible(true);
     }
 
     private void ouvrirCharges() {
-        try {
-            ChargeController controller =
-                    new ChargeController(
-                            new ChargeServiceImpl()
-                    );
-
-            ChargeView view = new ChargeView(controller);
-            view.setVisible(true);
-
-        } catch (Exception e) {
-            afficherErreur(e);
-        }
-    }
-
-    private void ouvrirAntecedents() {
-        try {
-            AntecedentView view =
-                    new AntecedentView(obtenirConnexion());
-
-            view.setVisible(true);
-
-        } catch (Exception e) {
-            afficherErreur(e);
-        }
-    }
-
-    private void ouvrirPaiement() {
-        try {
-            PaiementView view =
-                    new PaiementView(obtenirConnexion());
-
-            view.setVisible(true);
-
-        } catch (Exception e) {
-            afficherErreur(e);
-        }
-    }
-
-    private void ouvrirRapports() {
-        try {
-            RapportView view = new RapportView();
-            view.setVisible(true);
-
-        } catch (Exception e) {
-            afficherErreur(e);
-        }
-    }
-
-    // ================= GESTION DES ERREURS =================
-
-    private void afficherErreur(Exception e) {
-        JOptionPane.showMessageDialog(
-                this,
-                e.getMessage(),
-                "Erreur",
-                JOptionPane.ERROR_MESSAGE
-        );
+        ChargeController controller = new ChargeController(context.getBean(ChargeService.class), utilisateurConnecte);
+        ChargeView view = new ChargeView(controller);
+        view.setVisible(true);
     }
 }

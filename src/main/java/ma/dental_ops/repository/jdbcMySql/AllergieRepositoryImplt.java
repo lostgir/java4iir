@@ -1,7 +1,7 @@
 
 package ma.dental_ops.repository.jdbcMySql;
 
-import ma.dental_ops.config.DataSource;
+import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.domain.Allergie;
 import ma.dental_ops.repository.api.AllergieRepository;
 
@@ -29,7 +29,7 @@ public class AllergieRepositoryImplt implements AllergieRepository {
         List<Allergie> allergies = new ArrayList<>();
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     JdbcConnectionFactory.getInstance().createConnection();
              PreparedStatement statement =
                      connection.prepareStatement(sql)) {
 
@@ -86,7 +86,7 @@ public class AllergieRepositoryImplt implements AllergieRepository {
                 """;
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     JdbcConnectionFactory.getInstance().createConnection();
              PreparedStatement statement =
                      connection.prepareStatement(sql)) {
 
@@ -115,7 +115,7 @@ public class AllergieRepositoryImplt implements AllergieRepository {
                 """;
 
         try (Connection connection =
-                     DataSource.getInstance().getConnection();
+                     JdbcConnectionFactory.getInstance().createConnection();
              PreparedStatement statement =
                      connection.prepareStatement(sql)) {
 

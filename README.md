@@ -1,252 +1,3 @@
- HibaRki
-
-# 🦷 DentalSoft — Gestion d'un cabinet dentaire
-
-## 1. Présentation du projet
-
-**DentalSoft** est une application de bureau destinée à faciliter la gestion quotidienne d'un cabinet dentaire.
-
-Elle permet de centraliser les informations des patients, de gérer les consultations, les rendez-vous et les charges du cabinet, ainsi que de suivre les indicateurs financiers et l'activité.
-
-Le projet est développé en Java avec une interface graphique Swing, une connexion JDBC et une base de données MySQL.
-
-## 2. Technologies utilisées
-
-| Technologie | Version |
-|---|---|
-| Java JDK | 17 |
-| Maven | 3.x (intégré à IntelliJ IDEA) |
-| MySQL Server | 8.0 |
-| MySQL Connector/J | 8.4.0 |
-| Lombok | 1.18.46 |
-| jBCrypt | 0.4 |
-| JUnit | 3.8.1 |
-| IDE | IntelliJ IDEA |
-
-## 3. Prérequis
-
-Avant de commencer, installer :
-
-- JDK 17.
-- MySQL Server 8.0.
-- IntelliJ IDEA.
-- Une connexion Internet pour télécharger les dépendances Maven.
-
-Vérifier l'installation de Java :
-
-```bash
-java -version
-```
-
-## 4. Récupération du projet
-
-Cloner le dépôt Git :
-
-```bash
-git clone https://github.com/lostgir/java4iir.git
-```
-
-Accéder au dossier :
-
-```bash
-cd java4iir
-```
-
-Ouvrir le projet dans IntelliJ IDEA.
-
-Importer le projet comme projet Maven à partir du fichier `pom.xml`.
-
-## 5. Installation et configuration de MySQL
-
-### 5.1 Démarrer MySQL
-
-Vérifier que le service MySQL est démarré.
-
-Sous Windows PowerShell :
-
-```powershell
-Get-Service MySQL80
-```
-
-Le service doit être en état `Running`.
-
-### 5.2 Créer la base de données
-
-Ouvrir MySQL Workbench et se connecter au serveur local.
-
-Créer la base de données :
-
-```sql
-CREATE DATABASE dental_ops_test
-CHARACTER SET utf8mb4
-COLLATE utf8mb4_unicode_ci;
-```
-
-Sélectionner la base :
-
-```sql
-USE dental_ops_test;
-```
-
-### 5.3 Créer les tables
-
-Dans IntelliJ, ouvrir le fichier :
-
-`database/schema.sql`
-
-Exécuter le script dans MySQL Workbench sur la base de données sélectionnée.
-
-Le script crée les 20 tables et leurs contraintes :
-
-- Clés primaires (PK).
-- Clés étrangères (FK).
-- Contraintes UNIQUE.
-- Contraintes CHECK.
-- Moteur InnoDB.
-- Encodage UTF-8 (`utf8mb4`).
-
-### 5.4 Insérer les données fictives
-
-Ouvrir le fichier :
-
-`database/seed.sql`
-
-Exécuter le script après la création du schéma.
-
-Ce script contient des données fictives destinées aux tests et à la démonstration.
-
-**Important :** exécuter le script de données une seule fois sur une base vierge pour éviter les doublons.
-
-## 6. Configuration de l'application
-
-Ouvrir :
-
-`src/main/resources/application.properties`
-
-Configurer la connexion à MySQL :
-
-```properties
-DataSource.url=jdbc:mysql://127.0.0.1:3306/dental_ops_test
-DataSource.user=root
-DataSource.pass=VOTRE_MOT_DE_PASSE
-```
-
-Remplacer `VOTRE_MOT_DE_PASSE` par le mot de passe MySQL configuré sur votre machine.
-
-Ne jamais publier un vrai mot de passe dans GitHub.
-
-La base configurée dans cette URL doit correspondre à celle qui contient les tables créées par `schema.sql`.
-
-## 7. Compilation et lancement
-
-### 7.1 Charger les dépendances
-
-Dans IntelliJ IDEA, ouvrir le panneau Maven et actualiser le projet.
-
-### 7.2 Nettoyer le projet
-
-Dans Maven → Lifecycle → clean.
-
-### 7.3 Compiler le projet
-
-Dans Maven → Lifecycle → compile.
-
-La compilation doit se terminer par :
-
-```text
-BUILD SUCCESS
-```
-
-### 7.4 Lancer l'application
-
-Dans IntelliJ IDEA, ouvrir la classe principale :
-
-`ma.dental_ops.App`
-
-Exécuter la méthode :
-
-```java
-public static void main(String[] args){}
-```
-
-La fenêtre principale DentalSoft doit s'afficher.
-
-## 8. Comptes de démonstration
-
-Les comptes de démonstration sont créés par le script `seed.sql`.
-
-| Rôle | Email | Mot de passe |
-|---|---|---|
-| Administrateur | À confirmer | À confirmer |
-| Secrétaire | À confirmer | À confirmer |
-| Médecin | À confirmer | À confirmer |
-
-Les mots de passe enregistrés dans la base doivent être hachés avec BCrypt.
-
-Les identifiants définitifs doivent être vérifiés avant la publication de ce README.
-
-## 9. Scénario de référence
-
-Pour vérifier le fonctionnement de l'application :
-
-1. Démarrer le serveur MySQL.
-2. Vérifier que la base de données est accessible.
-3. Lancer DentalSoft depuis IntelliJ IDEA.
-4. Accéder au menu principal.
-5. Ouvrir le tableau de bord d'activité.
-6. Consulter les indicateurs d'activité.
-7. Accéder à la gestion des charges.
-8. Vérifier les données enregistrées dans MySQL.
-
-Ce scénario permet de vérifier le démarrage de l'application et l'accès aux principales fonctionnalités.
-
-## 10. Bilan du sprint S1
-
-### Objectif du sprint
-
-Le sprint S1 avait pour objectif de mettre en place les principales fonctionnalités de gestion d'un cabinet dentaire, ainsi que la structure de la base de données.
-
-### Réalisations
-
-- Mise en place de l'architecture Java.
-- Gestion des utilisateurs et des rôles.
-- Gestion des patients et des dossiers médicaux.
-- Gestion des rendez-vous et des consultations.
-- Gestion des charges.
-- Tableau de bord d'activité.
-- Indicateurs financiers.
-- Création du schéma SQL et des données fictives.
-- Tests de compilation et de lancement de l'application.
-- Documentation de l'installation et de l'utilisation.
-
-### Contributions des membres
-
-L'équipe est composée de six membres.
-
-| Membre | Contributions |
-|---|---|
-| Hiba Bousseta | À compléter |
-| Hiba Rachki | À compléter |
-| Houda Rachki | À compléter |
-| Ihssan Hajari | À compléter |
-| Achraf Ouazzane | À compléter |
-| Taha chibane| À compléter |
-
-### Conclusion du sprint
-
-Le sprint S1 a permis de construire les bases fonctionnelles et techniques de DentalSoft.
-
-L'application peut être compilée et lancée dans l'environnement de développement. La documentation facilite la préparation de l'environnement et la prise en main du projet.
-
-Les prochaines améliorations porteront sur la validation des fonctionnalités, les tests et l'amélioration de l'expérience utilisateur.
-
----
-
-**Projet : DentalSoft**  
-**Sprint : S1**  
-**Équipe : 6 membres**  
-**Dépôt GitHub :** https://github.com/lostgir/java4iir
-
 # DentalSoft (java4iir)
 
 Application desktop (Swing) de gestion de cabinet dentaire, avec base de donnees MySQL.
@@ -255,6 +6,29 @@ Application desktop (Swing) de gestion de cabinet dentaire, avec base de donnees
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) installe et lance
 - Un **JRE/JDK 25** en local pour lancer l'application (l'UI Swing s'affiche en natif, pas dans un conteneur)
+- Un port disponible pour MySQL (3307 par défaut, configurable comme indiqué dans *Dépannage*).
+
+### Configurer IntelliJ (a faire une seule fois)
+
+Le projet est compile en Java 25 : IntelliJ doit utiliser un **JDK 25 ou plus recent**.
+
+1. `File > Project Structure > Project` : **SDK** = un JDK 25+ (sinon `Add SDK > Download JDK`, version 25, Eclipse Temurin), **Language level** = *SDK default*.
+2. `Modules > Dependencies` : **Module SDK** = *Project SDK*.
+3. `Apply > OK`, puis panneau **Maven > Reload**.
+
+### Configurer JDBC et les composants IoC
+
+Au premier lancement, depuis la racine du projet, créez votre configuration locale avec PowerShell.
+
+```powershell
+if (!(Test-Path src/main/resources/application.properties)) {
+    Copy-Item src/main/resources/application.properties.example src/main/resources/application.properties
+}
+```
+
+Dans la copie, réglez `dataSource.url` sur le port publié par Docker et `dataSource.pass` sur le mot de passe configuré pour MySQL (les anciennes clés `DataSource.*` restent acceptées). Le fichier local est ignoré par Git. Les clés `repository.*`, `service.*` et `controller.*` indiquent les classes que le contexte instancie au démarrage.
+
+L'application cherche `application.properties` dans cet ordre : chemin donné avec `-Ddentalsoft.config=...`, dossier courant, dossier du JAR, puis `src/main/resources` (lancement depuis IntelliJ).
 
 ## 1. Demarrer la base de donnees
 
@@ -271,7 +45,6 @@ Comptes de test crees par le seed :
 
 | Login        | Mot de passe     | Role           | Actif |
 |--------------|------------------|----------------|-------|
-| admin        | Admin123!        | ADMINISTRATEUR | oui   |
 | medecin      | Medecin123!      | MEDECIN        | oui   |
 | secretaire   | Secretaire123!   | SECRETAIRE     | oui   |
 | inactif      | Inactif123!      | SECRETAIRE     | non (connexion refusee) |
@@ -307,15 +80,64 @@ L'application est une UI Swing : elle se lance en natif sur la machine (pas dans
 connecte a la base MySQL qui tourne dans le conteneur.
 
 ```bash
-mvn exec:java -Dexec.mainClass="ma.dental_ops.App"
+mvn exec:java "-Dexec.mainClass=ma.dental_ops.App"
 ```
 
 ou via votre IDE, en executant directement la classe `App`.
 
+### Lancer le JAR executable
+
+`mvn -B clean package` (ou la commande Docker de l'etape 2) produit `target/DentalSoft.jar`, qui
+contient deja ses dependances. La configuration de la base n'est **pas** dans le JAR : elle reste
+dans un fichier `application.properties` place a cote.
+
+```powershell
+mkdir livraison
+Copy-Item target/DentalSoft.jar livraison/
+Copy-Item src/main/resources/application.properties.example livraison/application.properties
+# adapter dataSource.url, dataSource.user et dataSource.pass dans livraison/application.properties
+cd livraison
+java -jar DentalSoft.jar
+```
+
+Pour utiliser un fichier place ailleurs :
+
+```powershell
+java -Ddentalsoft.config=C:\chemin\application.properties -jar DentalSoft.jar
+```
+
 ## Depannage
+### Consultations médicales (US-08)
+
+Sur une base existante, exécuter une seule fois la migration
+`database/migrations/V5__consultation_statut.sql` dans la base de l'application.
+Les nouvelles installations utilisent directement le schéma actualisé.
+Les consultations antérieures reçoivent le statut `EN_COURS`.
+
+Ajouter cette ligne à votre `application.properties` local après la mise à jour.
+
+```properties
+service.consultation=ma.dental_ops.service.implementation.ConsultationServiceImpl
+```
+
+Se connecter comme médecin, ouvrir **Consultations médicales**, saisir un numéro
+de dossier et charger son historique. Pour créer une consultation, saisir aussi
+un numéro de RDV appartenant au patient de ce dossier. Sélectionner la consultation,
+saisir puis enregistrer l'observation. Le bouton **Clôturer (VALIDEE)** rend
+la consultation définitivement non modifiable. Le menu et les opérations
+cliniques sont réservés au médecin.
+
+Les tests JDBC `ConsultationRepositoryIT` exigent une base jetable nommée
+`consultation_us08_test` et recréent uniquement leurs trois tables de test.
+Pour les lancer, placer un `application.properties` dédié en premier dans le
+classpath, suivi de `target/test-classes`, `target/classes`, JUnit et du pilote
+MySQL, puis exécuter `junit.textui.TestRunner ma.dental_ops.ConsultationRepositoryIT`.
+
 
 - **"Impossible de se connecter a la base de donnees"** : verifiez que le conteneur `mysql` tourne
   (`docker compose ps`) et qu'aucun autre service n'occupe deja le port `3307`.
 - **Les comptes de test n'existent pas** : le volume MySQL existait deja avant l'ajout des scripts
   d'init. Faites `docker compose down -v` puis `docker compose up -d` pour repartir propre.
-   main
+- **`Cannot compile module ... JVM target 25` / `UnsupportedClassVersionError`** : IntelliJ utilise un JDK trop ancien (ex. 17). Voir *Configurer IntelliJ* ci-dessus.
+- **Port 3307 occupé**. Pour utiliser par exemple `3308`, publiez `3308:3306` dans votre configuration Compose locale et utilisez `jdbc:mysql://127.0.0.1:3308/dental_ops_db` dans votre `application.properties`. Vérifiez le port effectif avec `docker compose port mysql 3306` après le démarrage.
+- **`Unknown column 'email'` ou table introuvable** : l'application parle a une ancienne base (souvent un MySQL local sur 3307, voir ci-dessus) ou a un ancien volume Docker : `docker compose down -v` puis `docker compose up -d`.
