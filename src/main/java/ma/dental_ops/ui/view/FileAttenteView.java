@@ -3,6 +3,7 @@ package ma.dental_ops.ui.view;
 import ma.dental_ops.dto.PatientEnAttente;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.service.api.FileAttenteService;
+import ma.dental_ops.ui.controller.FileAttenteController;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -16,7 +17,7 @@ import java.util.function.BiConsumer;
 public class FileAttenteView extends JPanel {
     private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    private final FileAttenteService service;
+    private final FileAttenteController controller;
     private final DefaultTableModel rdvModel = model("ID RDV", "Patient", "Heure", "Statut");
     private final DefaultTableModel queueModel = model("Position", "ID RDV", "Patient", "Heure d'arrivée");
     private final JTable rdvTable = new JTable(rdvModel);
@@ -28,15 +29,15 @@ public class FileAttenteView extends JPanel {
 
     public FileAttenteView(FileAttenteService service) {
         super(new BorderLayout());
-        this.service = service;
+        this.controller = new FileAttenteController(service);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
         controls.add(arrive);
         controls.add(absent);
         controls.add(enCours);
         controls.add(refresh);
-        arrive.addActionListener(e -> agir(rdvTable, 0, service::enregistrerArrivee));
-        absent.addActionListener(e -> agir(rdvTable, 0, service::marquerAbsent));
-        enCours.addActionListener(e -> agir(queueTable, 1, service::passerEnCours));
+        arrive.addActionListener(e -> agir(rdvTable, 0, controller::enregistrerArrivee));
+        absent.addActionListener(e -> agir(rdvTable, 0, controller::marquerAbsent));
+        enCours.addActionListener(e -> agir(queueTable, 1, controller::passerEnCours));
         refresh.addActionListener(e -> actualiser(() -> {}));
 
         JTabbedPane tabs = new JTabbedPane();
@@ -70,7 +71,7 @@ public class FileAttenteView extends JPanel {
         new SwingWorker<ListesDuJour, Void>() {
             @Override protected ListesDuJour doInBackground() {
                 action.run();
-                return new ListesDuJour(service.getRendezVousDuJour(jour), service.getFileAttente(jour));
+                return new ListesDuJour(controller.getRendezVousDuJour(jour), controller.getFileAttente(jour));
             }
 
             @Override protected void done() {
