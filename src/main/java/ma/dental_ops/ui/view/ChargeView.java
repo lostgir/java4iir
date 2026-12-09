@@ -4,6 +4,8 @@ import ma.dental_ops.domain.Charge;
 import ma.dental_ops.dto.PageResult;
 import ma.dental_ops.ui.controller.ChargeController;
 
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -29,8 +31,8 @@ public class ChargeView extends JFrame {
     private final JTable table = new JTable(model);
     private final JLabel total = new JLabel("Total de la période : 0,00 MAD");
     private final JLabel pageInfo = new JLabel("Page 0 / 0");
-    private final JButton precedent = new JButton("Précédent");
-    private final JButton suivant = new JButton("Suivant");
+    private final JButton precedent = Charte.boutonSecondaire("Précédent", IconeCharte.Type.CHEVRON_GAUCHE);
+    private final JButton suivant = Charte.boutonSecondaire("Suivant", IconeCharte.Type.CHEVRON_DROITE);
     private int page;
 
     public ChargeView(ChargeController controller) {
@@ -47,18 +49,16 @@ public class ChargeView extends JFrame {
     private void construireInterface() {
         JPanel root = new JPanel(new BorderLayout(14, 14));
         root.setBorder(BorderFactory.createEmptyBorder(18, 22, 18, 22));
-        root.setBackground(new Color(245, 248, 250));
+        root.setBackground(Charte.FOND);
 
-        JLabel titrePage = new JLabel("Charges du cabinet");
-        titrePage.setFont(new Font("Arial", Font.BOLD, 24));
-        titrePage.setForeground(new Color(20, 60, 90));
-        root.add(titrePage, BorderLayout.NORTH);
+        root.add(Charte.enTete(IconeCharte.Type.PORTEFEUILLE, "Charges du cabinet",
+                "Dépenses et solde de la période"), BorderLayout.NORTH);
 
         JPanel centre = new JPanel(new BorderLayout(12, 12));
         centre.setOpaque(false);
         centre.add(creerFormulaire(), BorderLayout.NORTH);
 
-        table.setRowHeight(28);
+        Charte.styliserTable(table, 30);
         table.setFillsViewportHeight(true);
         centre.add(new JScrollPane(table), BorderLayout.CENTER);
 
@@ -68,10 +68,10 @@ public class ChargeView extends JFrame {
         filtre.setOpaque(false);
         filtre.add(new JLabel("Période du")); filtre.add(dateDebut);
         filtre.add(new JLabel("au")); filtre.add(dateFin);
-        JButton filtrer = new JButton("Appliquer");
+        JButton filtrer = Charte.boutonSecondaire("Appliquer", null);
         filtrer.addActionListener(e -> { page = 0; actualiser(); });
         filtre.add(filtrer);
-        total.setFont(new Font("Arial", Font.BOLD, 15));
+        total.setFont(Charte.TITRE_CARTE);
         bas.add(filtre, BorderLayout.NORTH);
         bas.add(total, BorderLayout.CENTER);
         JPanel pagination = new JPanel(new FlowLayout(FlowLayout.RIGHT));
@@ -87,7 +87,13 @@ public class ChargeView extends JFrame {
 
     private JPanel creerFormulaire() {
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(Color.WHITE);
+        form.setBackground(Charte.BLANC);
+        Charte.champ(titre);
+        Charte.champ(montant);
+        Charte.champ(dateCharge);
+        Charte.champ(dateDebut);
+        Charte.champ(dateFin);
+        description.setFont(Charte.TEXTE_NORMAL);
         form.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createTitledBorder("Enregistrer une charge"),
                 BorderFactory.createEmptyBorder(8, 10, 10, 10)));
@@ -103,9 +109,7 @@ public class ChargeView extends JFrame {
         c.gridx = 3; c.weightx = 1; c.weighty = 1; c.fill = GridBagConstraints.BOTH;
         description.setLineWrap(true); description.setWrapStyleWord(true);
         form.add(new JScrollPane(description), c);
-        JButton enregistrer = new JButton("Enregistrer");
-        enregistrer.setBackground(new Color(25, 135, 84));
-        enregistrer.setForeground(Color.WHITE);
+        JButton enregistrer = Charte.boutonPrincipal("Enregistrer", IconeCharte.Type.PLUS);
         enregistrer.addActionListener(e -> enregistrer());
         c.gridx = 4; c.gridy = 0; c.gridheight = 2; c.weightx = 0; c.weighty = 0;
         c.fill = GridBagConstraints.NONE; c.anchor = GridBagConstraints.CENTER;

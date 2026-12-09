@@ -3,7 +3,10 @@ package ma.dental_ops.ui.view;
 import ma.dental_ops.dto.PatientEnAttente;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.service.api.FileAttenteService;
+import ma.dental_ops.ui.controller.FileAttenteController;
 
+import ma.dental_ops.ui.view.charte.Charte;
+import ma.dental_ops.ui.view.charte.IconeCharte;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -16,33 +19,42 @@ import java.util.function.BiConsumer;
 public class FileAttenteView extends JPanel {
     private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    private final FileAttenteService service;
+    private final FileAttenteController controller;
     private final DefaultTableModel rdvModel = model("ID RDV", "Patient", "Heure", "Statut");
     private final DefaultTableModel queueModel = model("Position", "ID RDV", "Patient", "Heure d'arrivée");
     private final JTable rdvTable = new JTable(rdvModel);
     private final JTable queueTable = new JTable(queueModel);
-    private final JButton arrive = new JButton("Enregistrer l'arrivée");
-    private final JButton absent = new JButton("Absent");
-    private final JButton enCours = new JButton("Passer en cours");
-    private final JButton refresh = new JButton("Actualiser");
+    private final JButton arrive = Charte.boutonPrincipal("Enregistrer l'arrivée", IconeCharte.Type.PLUS);
+    private final JButton absent = Charte.boutonSecondaire("Absent", IconeCharte.Type.UTILISATEUR);
+    private final JButton enCours = Charte.boutonSecondaire("Passer en cours", IconeCharte.Type.FLECHE_DROITE);
+    private final JButton refresh = Charte.boutonSecondaire("Actualiser", IconeCharte.Type.HORLOGE);
 
     public FileAttenteView(FileAttenteService service) {
         super(new BorderLayout());
-        this.service = service;
+        this.controller = new FileAttenteController(service);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
         controls.add(arrive);
         controls.add(absent);
         controls.add(enCours);
         controls.add(refresh);
-        arrive.addActionListener(e -> agir(rdvTable, 0, service::enregistrerArrivee));
-        absent.addActionListener(e -> agir(rdvTable, 0, service::marquerAbsent));
-        enCours.addActionListener(e -> agir(queueTable, 1, service::passerEnCours));
+        arrive.addActionListener(e -> agir(rdvTable, 0, controller::enregistrerArrivee));
+        absent.addActionListener(e -> agir(rdvTable, 0, controller::marquerAbsent));
+        enCours.addActionListener(e -> agir(queueTable, 1, controller::passerEnCours));
         refresh.addActionListener(e -> actualiser(() -> {}));
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Rendez-vous du jour", new JScrollPane(rdvTable));
         tabs.addTab("File d'attente", new JScrollPane(queueTable));
-        add(controls, BorderLayout.NORTH);
+        setBackground(Charte.FOND);
+        controls.setOpaque(false);
+        Charte.styliserTable(rdvTable, 30);
+        Charte.styliserTable(queueTable, 30);
+        JPanel haut = new JPanel(new BorderLayout());
+        haut.setOpaque(false);
+        haut.add(Charte.enTete(IconeCharte.Type.HORLOGE, "File d’attente",
+                "Arrivées et rendez-vous du jour"), BorderLayout.NORTH);
+        haut.add(controls, BorderLayout.CENTER);
+        add(haut, BorderLayout.NORTH);
         add(tabs, BorderLayout.CENTER);
         actualiser(() -> {});
     }
@@ -70,7 +82,7 @@ public class FileAttenteView extends JPanel {
         new SwingWorker<ListesDuJour, Void>() {
             @Override protected ListesDuJour doInBackground() {
                 action.run();
-                return new ListesDuJour(service.getRendezVousDuJour(jour), service.getFileAttente(jour));
+                return new ListesDuJour(controller.getRendezVousDuJour(jour), controller.getFileAttente(jour));
             }
 
             @Override protected void done() {
