@@ -1,5 +1,7 @@
 package ma.dental_ops.service.implementation;
 
+import ma.dental_ops.common.enums.Droit;
+import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.DossierMedical;
 import ma.dental_ops.domain.Patient;
 import ma.dental_ops.dto.DossierMedecinDTO;
@@ -47,6 +49,7 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public ResponseDTO<PatientSecretariatDTO> creerPatientAvecDossier(PatientRequestDTO demande) {
         try {
+            Session.getInstance().exiger(Droit.GERER_PATIENTS);
             Patient patient = versPatient(demande);
             if (demande.getMedecinId() == null) {
                 return ResponseDTO.echec("Le médecin référent est obligatoire pour créer le dossier médical.");
@@ -82,6 +85,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public PatientSecretariatDTO getPatientPourSecretariat(Long patientId) {
+        Session.getInstance().exiger(Droit.GERER_PATIENTS);
         Patient p = patientRepository.findById(patientId);
         if (p == null) {
             throw new RuntimeException("Patient introuvable");
@@ -92,6 +96,8 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public DossierMedecinDTO getDossierPourMedecin(Long patientId) {
+        // BNF-01 : le dossier médical est réservé au médecin
+        Session.getInstance().exiger(Droit.GERER_DOSSIER_MEDICAL);
         Patient p = patientRepository.findById(patientId);
         if (p == null) {
             throw new RuntimeException("Patient introuvable");
@@ -116,6 +122,7 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public ResponseDTO<PatientSecretariatDTO> modifierPatient(PatientRequestDTO demande) {
         try {
+            Session.getInstance().exiger(Droit.GERER_PATIENTS);
             if (demande == null || demande.getId() == null) {
                 return ResponseDTO.echec("Impossible de modifier un patient sans identifiant.");
             }
@@ -140,6 +147,7 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public ResponseDTO<PatientSecretariatDTO> archiverPatient(Long patientId, boolean archive) {
         try {
+            Session.getInstance().exiger(Droit.GERER_PATIENTS);
             if (patientId == null) {
                 return ResponseDTO.echec("Identifiant du patient manquant.");
             }
@@ -201,6 +209,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public List<PatientSecretariatDTO> rechercherPatients(String terme) {
+        Session.getInstance().exiger(Droit.GERER_PATIENTS);
         List<Patient> patients = patientRepository.searchByNomOrTelephone(terme);
         // On transforme la liste en DTO
         return patients.stream().map(PatientServiceImpl::versDTO).toList();
@@ -208,6 +217,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public PageResult<PatientSecretariatDTO> rechercherPatients(String terme, int page, int pageSize) {
+        Session.getInstance().exiger(Droit.GERER_PATIENTS);
         if (page < 0 || pageSize < 1 || pageSize > 500) {
             throw new IllegalArgumentException("Page must be >= 0 and page size between 1 and 500");
         }

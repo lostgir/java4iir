@@ -1,6 +1,7 @@
 package ma.dental_ops;
 
 import junit.framework.TestCase;
+import ma.dental_ops.common.security.Session;
 import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.domain.Charge;
 import ma.dental_ops.domain.Utilisateur;
@@ -13,11 +14,20 @@ import java.time.LocalDate;
 import java.util.List;
 
 public class ChargeServiceTest extends TestCase {
+
+    @Override
+    protected void tearDown() {
+        Session.getInstance().deconnecter();
+    }
+
     private FakeChargeRepository repository;
     private ChargeServiceImpl service;
 
     @Override
     protected void setUp() {
+        // BNF-01 : les services exigent une session ; le médecin a les droits utiles ici
+        Session.getInstance().connecter(Utilisateur.builder().idUtilisateur(1L)
+                .statutUtilisateur(StatutUtilisateur.MEDECIN).actif(true).build());
         repository = new FakeChargeRepository();
         service = new ChargeServiceImpl(repository);
     }

@@ -1,5 +1,7 @@
 package ma.dental_ops.service.implementation;
 
+import ma.dental_ops.common.enums.Droit;
+import ma.dental_ops.common.security.Session;
 import ma.dental_ops.dto.PatientEnAttente;
 import ma.dental_ops.dto.RendezVousDuJour;
 import ma.dental_ops.repository.api.FileAttenteRepository;
@@ -32,16 +34,19 @@ public class FileAttenteServiceImpl implements FileAttenteService {
     }
 
     @Override public List<PatientEnAttente> getFileAttente(LocalDate jour) {
+        Session.getInstance().exiger(Droit.GERER_AGENDA);
         Objects.requireNonNull(jour, "La date est obligatoire");
         return List.copyOf(repository.findArriveesDuJour(jour));
     }
 
     @Override public List<RendezVousDuJour> getRendezVousDuJour(LocalDate jour) {
+        Session.getInstance().exiger(Droit.GERER_AGENDA);
         Objects.requireNonNull(jour, "La date est obligatoire");
         return List.copyOf(repository.findRendezVousDuJour(jour));
     }
 
     private void verifier(long id, LocalDate jour) {
+        Session.getInstance().exiger(Droit.GERER_AGENDA);
         if (id <= 0) throw new IllegalArgumentException("Identifiant de rendez-vous invalide");
         Objects.requireNonNull(jour, "La date est obligatoire");
     }

@@ -1,5 +1,7 @@
 package ma.dental_ops.service.implementation;
 
+import ma.dental_ops.common.enums.Droit;
+import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Charge;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.common.enums.StatutUtilisateur;
@@ -21,16 +23,19 @@ public class ChargeServiceImpl implements ChargeService {
 
     @Override
     public List<Charge> getAllCharges() {
+        Session.getInstance().exiger(Droit.GERER_CHARGES);
         return chargeRepository.findAllCharges();
     }
 
     @Override
     public Charge getChargeById(Long idCharge) {
+        Session.getInstance().exiger(Droit.GERER_CHARGES);
         return chargeRepository.findChargeById(idCharge);
     }
 
     @Override
     public Charge ajouterCharge(Charge charge, Utilisateur auteur) {
+        Session.getInstance().exiger(Droit.GERER_CHARGES);
 
         if (charge == null) {
             throw new IllegalArgumentException("La charge est obligatoire.");
@@ -65,6 +70,7 @@ public class ChargeServiceImpl implements ChargeService {
     @Override
     public PageResult<Charge> getChargesParPeriode(
             LocalDate dateDebut, LocalDate dateFin, int page, int pageSize) {
+        Session.getInstance().exiger(Droit.GERER_CHARGES);
         validerPeriode(dateDebut, dateFin);
         if (page < 0 || pageSize < 1 || pageSize > 500) {
             throw new IllegalArgumentException("La page doit être positive et la taille comprise entre 1 et 500.");
@@ -75,6 +81,7 @@ public class ChargeServiceImpl implements ChargeService {
     @Override
     public List<Charge> getChargesParPeriode(
             LocalDate dateDebut, LocalDate dateFin) {
+        Session.getInstance().exiger(Droit.GERER_CHARGES);
 
         if (dateDebut == null || dateFin == null) {
             throw new IllegalArgumentException("Les deux dates sont obligatoires.");
@@ -92,6 +99,7 @@ public class ChargeServiceImpl implements ChargeService {
     @Override
     public BigDecimal calculerTotalCharges(
             LocalDate dateDebut, LocalDate dateFin) {
+        Session.getInstance().exiger(Droit.GERER_CHARGES);
 
         validerPeriode(dateDebut, dateFin);
 
@@ -100,6 +108,7 @@ public class ChargeServiceImpl implements ChargeService {
 
     @Override
     public BigDecimal calculerSolde(LocalDate dateDebut, LocalDate dateFin) {
+        Session.getInstance().exiger(Droit.GERER_CHARGES);
         validerPeriode(dateDebut, dateFin);
         return chargeRepository.calculerSolde(dateDebut, dateFin);
     }
