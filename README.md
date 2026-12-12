@@ -107,6 +107,14 @@ java -Ddentalsoft.config=C:\chemin\application.properties -jar DentalSoft.jar
 ```
 
 ## Depannage
+### Interventions, médicaments, ordonnances et certificats (US-09, US-10, US-11)
+
+Sur une base déjà créée, exécuter une seule fois la migration
+`database/migrations/V10__complements_houda.sql` (après V9). Elle ajoute la dent FDI / zone et
+le libellé figé des interventions, l'état actif des médicaments, le nom figé des lignes
+d'ordonnance, les dates d'émission et le statut BROUILLON / EMIS des certificats.
+Les nouvelles installations reçoivent ces colonnes directement par le schéma.
+
 ### Consultations médicales (US-08)
 
 Sur une base existante, exécuter une seule fois la migration
