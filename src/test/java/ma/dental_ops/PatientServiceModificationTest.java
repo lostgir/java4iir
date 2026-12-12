@@ -1,6 +1,9 @@
 package ma.dental_ops;
 
 import junit.framework.TestCase;
+import ma.dental_ops.domain.Utilisateur;
+import ma.dental_ops.common.security.Session;
+import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.config.JdbcConnectionFactory;
 import ma.dental_ops.domain.DossierMedical;
 import ma.dental_ops.domain.Patient;
@@ -20,11 +23,19 @@ import java.util.Map;
 
 public class PatientServiceModificationTest extends TestCase {
 
+    @Override
+    protected void tearDown() {
+        Session.getInstance().deconnecter();
+    }
+
     private FakePatientRepository patients;
     private PatientServiceImpl service;
 
     @Override
     protected void setUp() {
+        // BNF-01 : les services exigent une session ; le médecin a les droits utiles ici
+        Session.getInstance().connecter(Utilisateur.builder().idUtilisateur(1L)
+                .statutUtilisateur(StatutUtilisateur.MEDECIN).actif(true).build());
         patients = new FakePatientRepository();
         patients.stock.put(1L, Patient.builder().id(1L).nom("Alami").prenom("Youssef").build());
         patients.stock.put(2L, Patient.builder().id(2L).nom("Bennani").prenom("Sara").archive(true).build());

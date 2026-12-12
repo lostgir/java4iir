@@ -1,5 +1,6 @@
 package ma.dental_ops.service.implementation;
 
+import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.repository.api.UtilisateurRepository;
 import ma.dental_ops.service.api.UtilisateurService;
@@ -16,6 +17,8 @@ public class UtilisateurServiceImpl implements UtilisateurService {
 
     @Override
     public List<Utilisateur> findAll() {
+        // BNF-01 : session obligatoire ; la secrétaire en a besoin pour choisir le médecin référent
+        Session.getInstance().exigerConnexion();
         return utilisateurRepository.findAllUtilisateurs();
     }
 

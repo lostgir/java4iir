@@ -1,5 +1,7 @@
 package ma.dental_ops.service.implementation;
 
+import ma.dental_ops.common.enums.Droit;
+import ma.dental_ops.common.security.Session;
 import ma.dental_ops.domain.Patient;
 import ma.dental_ops.domain.RendezVous;
 import ma.dental_ops.dto.RendezVousDTO;
@@ -45,6 +47,7 @@ public class RendezVousServiceImpl implements RendezVousService {
     @Override
     public ResponseDTO<RendezVousDTO> planifierRdv(RendezVousRequestDTO demande) {
         try {
+            Session.getInstance().exiger(Droit.GERER_AGENDA);
             if (demande == null || demande.getPatientId() == null) {
                 return ResponseDTO.echec("Le patient est obligatoire.");
             }
@@ -80,6 +83,7 @@ public class RendezVousServiceImpl implements RendezVousService {
     @Override
     public ResponseDTO<RendezVousDTO> deplacerRdv(Long rdvId, RendezVousRequestDTO nouveauCreneau) {
         try {
+            Session.getInstance().exiger(Droit.GERER_AGENDA);
             RendezVous rdv = trouverModifiable(rdvId);
             if (nouveauCreneau == null) {
                 return ResponseDTO.echec("La date et l'heure sont obligatoires.");
@@ -112,12 +116,14 @@ public class RendezVousServiceImpl implements RendezVousService {
 
     @Override
     public List<RendezVousDuJour> getAgenda(LocalDate date) {
+        Session.getInstance().exiger(Droit.GERER_AGENDA);
         Objects.requireNonNull(date, "La date est obligatoire");
         return List.copyOf(rendezVousRepository.findAgendaDuJour(date));
     }
 
     private ResponseDTO<RendezVousDTO> changerStatut(Long rdvId, String statut, String message) {
         try {
+            Session.getInstance().exiger(Droit.GERER_AGENDA);
             RendezVous rdv = trouverModifiable(rdvId);
             rdv.setStatut(statut);
             rendezVousRepository.update(rdv);

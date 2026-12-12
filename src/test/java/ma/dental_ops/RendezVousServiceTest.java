@@ -1,6 +1,9 @@
 package ma.dental_ops;
 
 import junit.framework.TestCase;
+import ma.dental_ops.domain.Utilisateur;
+import ma.dental_ops.common.security.Session;
+import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.domain.Patient;
 import ma.dental_ops.domain.RendezVous;
 import ma.dental_ops.dto.PageResult;
@@ -22,6 +25,11 @@ import java.util.Map;
 
 public class RendezVousServiceTest extends TestCase {
 
+    @Override
+    protected void tearDown() {
+        Session.getInstance().deconnecter();
+    }
+
     private static final LocalDate DEMAIN = LocalDate.now().plusDays(1);
 
     private FakeRdvRepository rdvRepository;
@@ -29,6 +37,9 @@ public class RendezVousServiceTest extends TestCase {
 
     @Override
     protected void setUp() {
+        // BNF-01 : les services exigent une session ; le médecin a les droits utiles ici
+        Session.getInstance().connecter(Utilisateur.builder().idUtilisateur(1L)
+                .statutUtilisateur(StatutUtilisateur.MEDECIN).actif(true).build());
         rdvRepository = new FakeRdvRepository();
         FakePatientRepository patients = new FakePatientRepository();
         patients.add(1L, false);

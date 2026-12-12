@@ -1,6 +1,9 @@
 package ma.dental_ops;
 
 import junit.framework.TestCase;
+import ma.dental_ops.domain.Utilisateur;
+import ma.dental_ops.common.security.Session;
+import ma.dental_ops.common.enums.StatutUtilisateur;
 import ma.dental_ops.domain.DossierMedical;
 import ma.dental_ops.domain.Patient;
 import ma.dental_ops.dto.PatientRequestDTO;
@@ -17,6 +20,18 @@ import java.util.List;
 
 /** US-02 / RG-01 : patient et dossier créés dans la même transaction. */
 public class PatientServiceTransactionTest extends TestCase {
+
+    @Override
+    protected void setUp() {
+        // BNF-01 : les services exigent une session ; le médecin a les droits utiles ici
+        Session.getInstance().connecter(Utilisateur.builder().idUtilisateur(1L)
+                .statutUtilisateur(StatutUtilisateur.MEDECIN).actif(true).build());
+    }
+
+    @Override
+    protected void tearDown() {
+        Session.getInstance().deconnecter();
+    }
 
     private final Connection connexion = (Connection) Proxy.newProxyInstance(
             getClass().getClassLoader(), new Class<?>[]{Connection.class}, (p, m, a) -> null);
