@@ -1021,7 +1021,8 @@ public class MainView extends JFrame {
 
     private void ouvrirRendezVous() {
         afficher("Rendez-vous", () -> new RendezVousView(new RendezVousController(
-                context.getBean(RendezVousService.class), context.getBean(PatientService.class))));
+                context.getBean(RendezVousService.class), context.getBean(PatientService.class),
+                context.getBean(UtilisateurService.class))));
     }
 
     private void ouvrirAgenda() {
