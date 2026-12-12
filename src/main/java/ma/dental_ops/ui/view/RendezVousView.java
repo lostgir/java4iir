@@ -1,5 +1,7 @@
 package ma.dental_ops.ui.view;
 
+import ma.dental_ops.common.security.Session;
+import ma.dental_ops.domain.Utilisateur;
 import ma.dental_ops.dto.PatientSecretariatDTO;
 import ma.dental_ops.dto.RendezVousDTO;
 import ma.dental_ops.dto.RendezVousDuJour;
@@ -173,35 +175,119 @@ public class RendezVousView extends JFrame {
         }
     }
 
-    // --- Nouveau RDV : choix du patient puis du créneau ---
+    // --- Nouveau RDV : choix du patient dans la liste (ou création), puis du créneau ---
     private void planifier() {
-        JTextField champRecherche = Charte.champ(new JTextField(24));
-        JPanel saisie = new JPanel(new BorderLayout(0, 6));
-        saisie.setOpaque(false);
-        saisie.add(Charte.libelle("Nom ou téléphone"), BorderLayout.NORTH);
-        saisie.add(champRecherche, BorderLayout.CENTER);
-        if (!ElementsVue.saisir(this, IconeCharte.Type.RECHERCHE, "Rechercher le patient",
-                "Le patient qui prend le rendez-vous", saisie, "Rechercher", () -> true)) return;
-        String terme = champRecherche.getText();
         try {
-            java.util.List<PatientSecretariatDTO> patients = controller.rechercherPatientsActifs(terme);
-            if (patients.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Aucun patient actif trouvé pour « " + terme + " ».");
-                return;
-            }
+            PatientSecretariatDTO patient = choisirPatient();
+            if (patient == null) return;
+
             JComboBox<PatientItem> choixPatient = new JComboBox<>();
-            patients.forEach(p -> choixPatient.addItem(new PatientItem(p)));
+            choixPatient.addItem(new PatientItem(patient));
 
             Creneau creneau = demanderCreneau("Nouveau rendez-vous", choixPatient);
             if (creneau == null) return;
 
-            PatientItem patient = (PatientItem) choixPatient.getSelectedItem();
-            if (afficher(controller.planifier(patient.patient().getId(), creneau.date(), creneau.heure()))) {
+            if (afficher(controller.planifier(patient.getId(), creneau.date(), creneau.heure()))) {
                 jour = creneau.date();
                 charger();
             }
         } catch (RuntimeException ex) {
             erreur(ex);
+        }
+    }
+
+    /** Liste de tous les patients actifs, filtrée pendant la saisie ; renvoie null si annulé. */
+    private PatientSecretariatDTO choisirPatient() {
+        java.util.List<PatientSecretariatDTO> tous = new java.util.ArrayList<>(controller.listerPatientsActifs());
+        DefaultListModel<PatientItem> modele = new DefaultListModel<>();
+        JList<PatientItem> liste = new JList<>(modele);
+        liste.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        liste.setVisibleRowCount(10);
+        liste.setFont(Charte.TEXTE_NORMAL);
+        liste.setForeground(Charte.TEXTE);
+
+        JTextField champRecherche = Charte.champ(new JTextField(24));
+        JLabel erreurChoix = Charte.erreur();
+        Runnable filtrer = () -> {
+            String terme = champRecherche.getText().trim().toLowerCase();
+            modele.clear();
+            for (PatientSecretariatDTO p : tous) {
+                PatientItem item = new PatientItem(p);
+                if (terme.isEmpty() || item.toString().toLowerCase().contains(terme)) {
+                    modele.addElement(item);
+                }
+            }
+            if (modele.size() == 1) liste.setSelectedIndex(0);
+        };
+        champRecherche.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { filtrer.run(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { filtrer.run(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { filtrer.run(); }
+        });
+        filtrer.run();
+
+        JButton nouveau = Charte.boutonSecondaire("Nouveau patient", IconeCharte.Type.PLUS);
+        nouveau.addActionListener(e -> {
+            PatientSecretariatDTO cree = creerPatient(SwingUtilities.getWindowAncestor(nouveau));
+            if (cree == null) return;
+            tous.add(cree);
+            champRecherche.setText("");
+            for (int i = 0; i < modele.size(); i++) {
+                if (modele.get(i).patient().getId().equals(cree.getId())) {
+                    liste.setSelectedIndex(i);
+                    liste.ensureIndexIsVisible(i);
+                }
+            }
+            erreurChoix.setText(" ");
+        });
+
+        JPanel haut = new JPanel(new BorderLayout(0, 6));
+        haut.setOpaque(false);
+        haut.add(Charte.libelle("Nom ou téléphone"), BorderLayout.NORTH);
+        haut.add(champRecherche, BorderLayout.CENTER);
+
+        JPanel bas = new JPanel(new BorderLayout(10, 0));
+        bas.setOpaque(false);
+        bas.add(erreurChoix, BorderLayout.CENTER);
+        bas.add(nouveau, BorderLayout.EAST);
+
+        JScrollPane defilement = new JScrollPane(liste);
+        defilement.setPreferredSize(new Dimension(420, 240));
+
+        JPanel saisie = new JPanel(new BorderLayout(0, 10));
+        saisie.setOpaque(false);
+        saisie.add(haut, BorderLayout.NORTH);
+        saisie.add(defilement, BorderLayout.CENTER);
+        saisie.add(bas, BorderLayout.SOUTH);
+
+        boolean valide = ElementsVue.saisir(this, IconeCharte.Type.RECHERCHE, "Rechercher le patient",
+                "Choisissez le patient qui prend le rendez-vous, ou ajoutez-le", saisie, "Choisir", () -> {
+            if (liste.getSelectedValue() == null) {
+                erreurChoix.setText("Veuillez choisir un patient");
+                return false;
+            }
+            return true;
+        });
+        return valide ? liste.getSelectedValue().patient() : null;
+    }
+
+    /** Formulaire patient existant ; renvoie le patient créé, ou null. */
+    private PatientSecretariatDTO creerPatient(Window parent) {
+        try {
+            java.util.List<Utilisateur> medecins = controller.listerMedecins();
+            Utilisateur connecte = Session.getInstance().getUtilisateurConnecte();
+            Long parDefaut = connecte == null ? null : connecte.getIdUtilisateur();
+            PatientFormDialog dialog = new PatientFormDialog(parent, medecins, parDefaut);
+            dialog.setVisible(true);
+            if (!dialog.estValide()) return null;
+            ResponseDTO<PatientSecretariatDTO> reponse = controller.creerPatient(dialog.getDemande());
+            JOptionPane.showMessageDialog(parent, reponse.message(),
+                    reponse.succes() ? "Succès" : "Échec",
+                    reponse.succes() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
+            return reponse.succes() ? reponse.data() : null;
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(parent, ex.getMessage(), "Erreur", JOptionPane.ERROR_MESSAGE);
+            return null;
         }
     }
 
